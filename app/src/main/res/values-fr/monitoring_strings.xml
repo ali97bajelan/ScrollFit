@@ -2,7 +2,7 @@
     <string name="monitor_title">Suivi et budgets des applications</string>
     <string name="monitor_service_label">Suivi des applications dans ScrollFit</string>
     <string name="monitor_service_description">Seul le nom de l’application au premier plan est vérifié pour calculer le temps d’utilisation et afficher les limites. Le texte, les messages et le contenu des pages ne sont pas lus. Vous activez le suivi vous-même et pouvez l’arrêter à tout moment.</string>
-    <string name="monitor_explanation">Choisissez les applications et définissez le temps gratuit quotidien. Touchez « Activer le suivi » pour démarrer. Les changements, le retrait d’une application ou la réouverture de ScrollFit ne réinitialisent pas l’utilisation du jour.</string>
+    <string name="monitor_explanation">Choisissez une application et définissez son temps gratuit quotidien. Le suivi commence après votre activation. Les changements, le retrait d’une application ou la réouverture de ScrollFit ne réinitialisent pas l’utilisation du jour.</string>
     <string name="monitor_permission_missing">L’autorisation nécessaire est absente ; les limites ne peuvent pas être appliquées.</string>
     <string name="monitor_service_stopped">Le service de suivi n’est pas prêt. Ouvrez ScrollFit et vérifiez les paramètres d’accessibilité.</string>
     <string name="monitor_healthy">Les accès sont connectés. Le suivi peut toutefois comporter des interruptions ; vérifiez le temps enregistré dans ScrollFit.</string>
@@ -25,7 +25,7 @@
     <string name="monitor_select_apps">Choisissez les applications à suivre. Les applications système et essentielles sont exclues.</string>
     <string name="monitor_no_apps">Aucune application sélectionnable n’a été trouvée.</string>
     <string name="monitor_budget">Restant : gratuit %1$s, temps gagné %2$s, limite partagée %3$s</string>
-    <string name="monitor_enable_prerequisites">Corrigez les valeurs, choisissez une application et vérifiez que les trois accès ci-dessous sont prêts.</string>
+    <string name="monitor_enable_prerequisites">Corrigez les valeurs, choisissez une application et vérifiez que les deux autorisations et l’initialisation du service sont prêtes.</string>
     <string name="monitor_usage_readiness">Accès aux données d’utilisation</string>
     <string name="monitor_accessibility_readiness">Service d’accessibilité</string>
     <string name="monitor_service_readiness">Service de suivi</string>
@@ -46,4 +46,24 @@
     <string name="monitor_panel">Ouvrir les réglages rapides</string>
     <string name="monitor_navigation_failed">Cette action n’a pas pu être effectuée. Utilisez un bouton ou un geste de navigation du système.</string>
     <string name="monitor_limits_notice">Le suivi peut manquer des utilisations. La suppression d’un accès ou l’arrêt du service peut désactiver les limites ; vérifiez régulièrement l’état et le temps enregistré.</string>
+    <string name="monitor_setup_target_step">Étape 1 : choisir une application</string>
+    <string name="monitor_setup_one_target">Choisissez une application pour commencer. Vous pourrez en configurer d’autres dans les paramètres avancés.</string>
+    <string name="monitor_setup_choose_target">Choisir une application</string>
+    <string name="monitor_setup_usage_step">Étape 2 : autoriser l’accès aux données d’utilisation</string>
+    <string name="monitor_setup_accessibility_step">Étape 3 : activer le service de suivi dans les paramètres d’accessibilité</string>
+    <string name="monitor_expected_service_label">Nom du service : %1$s</string>
+    <string name="monitor_connection_readiness">Connexion du service de suivi</string>
+    <string name="monitor_initialization_readiness">Initialisation du service</string>
+    <string name="monitor_ready_to_enable">Les accès et le service sont prêts. Vous pouvez activer le suivi.</string>
+    <string name="monitor_initialization_failed">Le service n’a pas pu terminer son initialisation.</string>
+    <string name="monitor_enable_choose_target">Choisissez une application pour continuer.</string>
+    <string name="monitor_enable_blocked_usage">Autorisez l’accès aux données d’utilisation pour continuer.</string>
+    <string name="monitor_enable_blocked_accessibility">Activez le service d’accessibilité ScrollFit pour continuer.</string>
+    <string name="monitor_enable_blocked_service">En attente de la connexion de ScrollFit. Vérifiez les paramètres d’accessibilité.</string>
+    <string name="monitor_enable_blocked_initialization">En attente de l’initialisation du service de suivi.</string>
+    <string name="monitor_enable_blocked_failure">L’initialisation du service a échoué. Réessayez pour continuer.</string>
+    <string name="monitor_retry_initialization">Réessayer l’initialisation du service</string>
+    <string name="monitor_advanced_settings">Paramètres avancés du budget</string>
+    <string name="monitor_hide_advanced">Masquer les paramètres avancés</string>
+    <string name="monitor_review_action">Vérifier la configuration du suivi</string>
 </resources>

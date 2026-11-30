@@ -6,7 +6,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-internal enum class MonitorInitState { STOPPED, INITIALIZING, FAILED, READY }
+enum class MonitorInitState { STOPPED, INITIALIZING, FAILED, READY }
 
 /** Serializes initialization attempts and rejects results from a stopped or superseded attempt. */
 internal class MonitorLifecycle(

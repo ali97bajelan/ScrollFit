@@ -2,7 +2,7 @@
     <string name="monitor_title">پایش و بودجهٔ برنامه‌ها</string>
     <string name="monitor_service_label">پایش برنامه‌ها در اسکرول‌فیت</string>
     <string name="monitor_service_description">فقط نام برنامهٔ جلوی صفحه برای محاسبهٔ زمان و نمایش محدودیت بررسی می‌شود؛ متن، پیام و محتوای صفحه خوانده نمی‌شود. پایش را خودتان فعال می‌کنید و همیشه می‌توانید متوقفش کنید.</string>
-    <string name="monitor_explanation">برنامه‌ها و زمان رایگان روزانه را تنظیم کنید. برای شروع، «فعال کردن پایش» را لمس کنید. تغییر تنظیمات، حذف برنامه یا بازکردن دوبارهٔ اسکرول‌فیت، مصرف امروز را صفر نمی‌کند.</string>
+    <string name="monitor_explanation">برای شروع یک برنامه و زمان رایگان روزانه انتخاب کنید. پایش پس از فعال‌سازی شما آغاز می‌شود. تغییر تنظیمات، حذف برنامه یا بازکردن دوبارهٔ اسکرول‌فیت، مصرف امروز را صفر نمی‌کند.</string>
     <string name="monitor_permission_missing">دسترسی لازم وجود ندارد؛ محدودیت قابل اجرا نیست.</string>
     <string name="monitor_service_stopped">سرویس پایش آماده نیست؛ اسکرول‌فیت را باز کنید و وضعیت دسترس‌پذیری را بررسی کنید.</string>
     <string name="monitor_healthy">دسترسی‌ها وصل‌اند. ممکن است در پایش وقفه پیش بیاید؛ زمان ثبت‌شده را در اسکرول‌فیت بررسی کنید.</string>
@@ -25,7 +25,7 @@
     <string name="monitor_select_apps">برنامه‌ها را برای پایش انتخاب کنید؛ برنامه‌های سیستمی و ضروری حذف شده‌اند.</string>
     <string name="monitor_no_apps">برنامهٔ قابل انتخاب پیدا نشد.</string>
     <string name="monitor_budget">باقی‌مانده: رایگان %1$s، زمان کسب‌شده %2$s، سقف مشترک %3$s</string>
-    <string name="monitor_enable_prerequisites">مقدارها را اصلاح کنید، برنامه‌ای برگزینید و مطمئن شوید هر سه دسترسی زیر آماده‌اند.</string>
+    <string name="monitor_enable_prerequisites">مقادیر را اصلاح کنید، یک برنامه انتخاب کنید و از آماده بودن دسترسی‌ها و سرویس پایش مطمئن شوید.</string>
     <string name="monitor_usage_readiness">دسترسی به مصرف برنامه</string>
     <string name="monitor_accessibility_readiness">سرویس دسترس‌پذیری</string>
     <string name="monitor_service_readiness">سرویس پایش</string>
@@ -46,4 +46,24 @@
     <string name="monitor_panel">باز کردن تنظیمات سریع</string>
     <string name="monitor_navigation_failed">این فرمان اجرا نشد؛ از دکمه یا حرکت پیمایشی سیستم استفاده کنید.</string>
     <string name="monitor_limits_notice">پایش ممکن است بعضی زمان‌ها را ثبت نکند. لغو دسترسی یا توقف سرویس می‌تواند محدودیت را غیرفعال کند؛ وضعیت و زمان ثبت‌شده را مرتب بررسی کنید.</string>
+    <string name="monitor_setup_target_step">مرحلهٔ ۱: انتخاب یک برنامه</string>
+    <string name="monitor_setup_one_target">برای شروع یک برنامه انتخاب کنید. تنظیم چند برنامه در تنظیمات پیشرفته در دسترس است.</string>
+    <string name="monitor_setup_choose_target">انتخاب برنامه</string>
+    <string name="monitor_setup_usage_step">مرحلهٔ ۲: دسترسی به آمار استفاده را بدهید.</string>
+    <string name="monitor_setup_accessibility_step">مرحلهٔ ۳: سرویس پایش را در تنظیمات دسترس‌پذیری روشن کنید.</string>
+    <string name="monitor_expected_service_label">نام سرویس: %1$s</string>
+    <string name="monitor_connection_readiness">اتصال سرویس پایش</string>
+    <string name="monitor_initialization_readiness">آماده‌سازی سرویس</string>
+    <string name="monitor_ready_to_enable">دسترسی‌ها و سرویس آماده‌اند؛ می‌توانید پایش را فعال کنید.</string>
+    <string name="monitor_initialization_failed">آماده‌سازی سرویس کامل نشد.</string>
+    <string name="monitor_enable_choose_target">برای ادامه یک برنامه انتخاب کنید.</string>
+    <string name="monitor_enable_blocked_usage">برای ادامه، دسترسی مصرف برنامه‌ها را بدهید.</string>
+    <string name="monitor_enable_blocked_accessibility">برای ادامه، سرویس دسترس‌پذیری اسکرول‌فیت را فعال کنید.</string>
+    <string name="monitor_enable_blocked_service">در انتظار اتصال سرویس اسکرول‌فیت هستیم. تنظیمات دسترس‌پذیری را بررسی کنید.</string>
+    <string name="monitor_enable_blocked_initialization">در انتظار آماده‌سازی سرویس هستیم.</string>
+    <string name="monitor_enable_blocked_failure">آماده‌سازی سرویس انجام نشد؛ دوباره تلاش کنید.</string>
+    <string name="monitor_retry_initialization">تلاش دوباره برای آماده‌سازی سرویس</string>
+    <string name="monitor_advanced_settings">تنظیمات پیشرفتهٔ بودجه</string>
+    <string name="monitor_hide_advanced">بستن تنظیمات پیشرفته</string>
+    <string name="monitor_review_action">بررسی تنظیمات پایش</string>
 </resources>

@@ -16,7 +16,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.example.scrollfit.R
-import com.example.scrollfit.core.usage.MonitoringHealth
 import com.example.scrollfit.monitoring.*
 import androidx.compose.ui.platform.LocalContext
 import java.text.NumberFormat
@@ -79,22 +78,34 @@ internal fun NumberSetting(value: String, onChange: (String) -> Unit, @StringRes
 }
 
 @Composable
-internal fun MonitoringHealthInfo(enabled: Boolean) {
-    val context = LocalContext.current
-    val status by MonitorRuntime.status.collectAsState()
-    val health = when {
-        !enabled -> MonitoringHealth.DISABLED
-        !MonitorAccess.usage(context) || !MonitorAccess.accessibility(context) -> MonitoringHealth.PERMISSION_MISSING
-        MonitorRuntime.service == null -> MonitoringHealth.SERVICE_STOPPED
-        else -> status.health
+internal fun MonitoringHealthInfo(enabled: Boolean, refreshKey: Any?, onSetup: () -> Unit) {
+    val readiness = rememberMonitorReadiness(enabled, refreshKey)
+    Text(stringResource(readiness.state.label()), style = MaterialTheme.typography.titleMedium)
+    if (readiness.failure != MonitorFailure.NONE) {
+        Text(stringResource(readiness.failure.message()), color = MaterialTheme.colorScheme.error)
     }
-    Text(stringResource(when (health) {
-        MonitoringHealth.DISABLED -> R.string.monitoring_disabled
-        MonitoringHealth.PERMISSION_MISSING -> R.string.monitor_permission_missing
-        MonitoringHealth.SERVICE_STOPPED -> R.string.monitor_service_stopped
-        MonitoringHealth.HEALTHY -> R.string.monitor_healthy
-    }), style = MaterialTheme.typography.titleMedium)
-    if (status.failure != MonitorFailure.NONE) Text(stringResource(status.failure.message()),
-        color = MaterialTheme.colorScheme.error)
-    if (status.hasUnmonitoredGap) Text(stringResource(R.string.monitor_gap))
+    val blockerMessage = when (readiness.blocker) {
+        MonitorReadinessBlocker.NONE -> null
+        MonitorReadinessBlocker.USAGE_ACCESS -> R.string.monitor_enable_blocked_usage
+        MonitorReadinessBlocker.ACCESSIBILITY_SERVICE -> R.string.monitor_enable_blocked_accessibility
+        MonitorReadinessBlocker.SERVICE_CONNECTION -> R.string.monitor_enable_blocked_service
+        MonitorReadinessBlocker.INITIALIZATION -> R.string.monitor_enable_blocked_initialization
+        MonitorReadinessBlocker.INITIALIZATION_FAILED -> R.string.monitor_enable_blocked_failure
+    }
+    blockerMessage?.let { Text(stringResource(it)) }
+    if (readiness.status.hasUnmonitoredGap) Text(stringResource(R.string.monitor_gap))
+    TextButton(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        onClick = onSetup,
+    ) { Text(stringResource(R.string.monitor_review_action)) }
+}
+
+@androidx.annotation.StringRes
+private fun MonitorReadinessState.label(): Int = when (this) {
+    MonitorReadinessState.OFF -> R.string.monitoring_disabled
+    MonitorReadinessState.ACCESS_REQUIRED -> R.string.monitor_permission_missing
+    MonitorReadinessState.CONNECTING -> R.string.monitor_starting
+    MonitorReadinessState.READY_TO_ENABLE -> R.string.monitor_ready_to_enable
+    MonitorReadinessState.ACTIVE -> R.string.monitor_healthy
+    MonitorReadinessState.FAILED -> R.string.monitor_initialization_failed
 }

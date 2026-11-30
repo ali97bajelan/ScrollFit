@@ -26,7 +26,6 @@ import com.example.scrollfit.R
 import com.example.scrollfit.ScrollFitApplication
 import com.example.scrollfit.core.budget.Budget
 import com.example.scrollfit.core.data.*
-import com.example.scrollfit.core.usage.MonitoringHealth
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
@@ -47,6 +46,9 @@ fun MonitoringSetup() {
     var apps by remember { mutableStateOf(emptyList<TargetApp>()) }
     var configs by remember { mutableStateOf(emptyList<TargetConfig>()) }
     var selected by rememberSaveable(stateSaver = stringSetSaver) { mutableStateOf<Set<String>>(emptySet()) }
+    var guidedTarget by rememberSaveable { mutableStateOf<String?>(null) }
+    var targetMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var advancedExpanded by rememberSaveable { mutableStateOf(false) }
     var allowances by rememberSaveable(stateSaver = durationDraftMapSaver) { mutableStateOf<Map<String, DurationDraft>>(emptyMap()) }
     var caps by rememberSaveable(stateSaver = durationDraftMapSaver) { mutableStateOf<Map<String, DurationDraft>>(emptyMap()) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -92,6 +94,9 @@ fun MonitoringSetup() {
             val current = persistence.preferences.values.first()
             apps = withContext(Dispatchers.IO) { TargetApps.list(context) }
             configs = persistence.repository().targets()
+            if (guidedTarget == null) {
+                guidedTarget = configs.firstOrNull { it.selected }?.packageName ?: apps.firstOrNull()?.packageName
+            }
             if (!draftsInitialized) {
                 selected = configs.filter { it.selected }.map { it.packageName }.toSet()
                 allowances = apps.associate { app -> app.packageName to DurationDraft.fromMilliseconds(
@@ -168,17 +173,26 @@ fun MonitoringSetup() {
             allowances[it]?.milliseconds(positive = false) != null &&
                 caps[it]?.milliseconds(positive = false) != null
         }
-    // Resume changes are observed so returning from Android permission settings updates this state.
-    val usageReady = MonitorAccess.usage(context)
-    val accessibilityReady = MonitorAccess.accessibility(context)
-    val serviceReady = MonitorRuntime.service != null
-    val accessReady = usageReady && accessibilityReady && serviceReady
+    val readiness = rememberMonitorReadiness(prefs?.monitoringEnabled == true, accessRevision)
+    val guidedApp = apps.firstOrNull { it.packageName == guidedTarget }
+    val guidedFieldsValid = guidedTarget?.let { name ->
+        allowances[name]?.milliseconds(positive = false) != null &&
+            caps[name]?.milliseconds(positive = false) != null
+    } == true
     val editable = !busy && !loading && !loadFailed && prefs != null && !preferenceError
-    val currentHealth = when {
-        prefs?.monitoringEnabled != true -> MonitoringHealth.DISABLED
-        !MonitorAccess.usage(context) || !MonitorAccess.accessibility(context) -> MonitoringHealth.PERMISSION_MISSING
-        MonitorRuntime.service == null -> MonitoringHealth.SERVICE_STOPPED
-        else -> status.health
+    val enableBlocker = when {
+        prefs?.monitoringEnabled == true -> null
+        loading || loadFailed -> null
+        guidedApp == null -> R.string.monitor_enable_choose_target
+        !fieldsValid || !guidedFieldsValid -> R.string.monitor_enable_prerequisites
+        else -> when (readiness.blocker) {
+            MonitorReadinessBlocker.NONE -> null
+            MonitorReadinessBlocker.USAGE_ACCESS -> R.string.monitor_enable_blocked_usage
+            MonitorReadinessBlocker.ACCESSIBILITY_SERVICE -> R.string.monitor_enable_blocked_accessibility
+            MonitorReadinessBlocker.SERVICE_CONNECTION -> R.string.monitor_enable_blocked_service
+            MonitorReadinessBlocker.INITIALIZATION -> R.string.monitor_enable_blocked_initialization
+            MonitorReadinessBlocker.INITIALIZATION_FAILED -> R.string.monitor_enable_blocked_failure
+        }
     }
     Column(Modifier.fillMaxSize()) {
       Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -189,39 +203,122 @@ fun MonitoringSetup() {
         }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(when (currentHealth) {
-                    MonitoringHealth.DISABLED -> R.string.monitoring_disabled
-                    MonitoringHealth.PERMISSION_MISSING -> R.string.monitor_permission_missing
-                    MonitoringHealth.SERVICE_STOPPED -> R.string.monitor_service_stopped
-                    MonitoringHealth.HEALTHY -> R.string.monitor_healthy
-                }), style = MaterialTheme.typography.titleMedium)
-                if (status.failure != MonitorFailure.NONE) Text(
-                    stringResource(status.failure.message()), color = MaterialTheme.colorScheme.error)
-                if (status.hasUnmonitoredGap) Text(stringResource(R.string.monitor_gap))
-                Text(stringResource(R.string.monitor_reboot_notice), style = MaterialTheme.typography.bodySmall)
-                HorizontalDivider()
-                ReadinessLine(R.string.monitor_usage_readiness, usageReady)
-                ReadinessLine(R.string.monitor_accessibility_readiness, accessibilityReady)
-                ReadinessLine(R.string.monitor_service_readiness, serviceReady)
-                if (!usageReady) {
+                Text(stringResource(R.string.monitor_setup_target_step), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.monitor_setup_one_target))
+                Box {
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        enabled = editable && apps.isNotEmpty(),
+                        onClick = { targetMenuExpanded = true },
+                    ) {
+                        Text(guidedApp?.label ?: stringResource(R.string.monitor_setup_choose_target))
+                    }
+                    DropdownMenu(
+                        expanded = targetMenuExpanded,
+                        onDismissRequest = { targetMenuExpanded = false },
+                    ) {
+                        apps.forEach { app ->
+                            DropdownMenuItem(
+                                text = { Text(app.label) },
+                                leadingIcon = { RadioButton(selected = app.packageName == guidedTarget, onClick = null) },
+                                onClick = {
+                                    guidedTarget = app.packageName
+                                    targetMenuExpanded = false
+                                    saved = false
+                                },
+                            )
+                        }
+                    }
+                }
+                if (guidedTarget != null && guidedApp == null) {
+                    Text(stringResource(R.string.product_unavailable_target))
+                }
+                if (!loading && apps.isEmpty()) Text(stringResource(R.string.monitor_no_apps))
+
+                Text(stringResource(R.string.monitor_setup_usage_step), style = MaterialTheme.typography.titleSmall)
+                ReadinessLine(R.string.monitor_usage_readiness, readiness.usageAccessGranted)
+                Text(stringResource(R.string.monitor_setup_accessibility_step), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.monitor_expected_service_label,
+                    stringResource(R.string.monitor_service_label)))
+                ReadinessLine(R.string.monitor_accessibility_readiness, readiness.accessibilityServiceEnabled)
+                ReadinessLine(R.string.monitor_connection_readiness, readiness.serviceConnected)
+                ReadinessLine(R.string.monitor_initialization_readiness,
+                    readiness.initializationState == MonitorInitState.READY)
+                Text(stringResource(readiness.state.label()), style = MaterialTheme.typography.titleMedium)
+                if (readiness.failure != MonitorFailure.NONE) {
+                    Text(stringResource(readiness.failure.message()), color = MaterialTheme.colorScheme.error)
+                }
+                if (readiness.status.hasUnmonitoredGap) Text(stringResource(R.string.monitor_gap))
+                if (readiness.recoveryAction == MonitorRecoveryAction.OPEN_USAGE_SETTINGS) {
                     TextButton(enabled = !busy,
+                        modifier = Modifier.heightIn(min = 48.dp),
                         onClick = { perform { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } }) {
                         Text(stringResource(R.string.monitor_usage_settings))
                     }
                 }
-                if (!accessibilityReady || !serviceReady) {
+                if (readiness.recoveryAction == MonitorRecoveryAction.OPEN_ACCESSIBILITY_SETTINGS) {
                     TextButton(enabled = !busy,
+                        modifier = Modifier.heightIn(min = 48.dp),
                         onClick = { perform { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } }) {
                         Text(stringResource(R.string.monitor_accessibility_settings))
                     }
                 }
+                if (readiness.recoveryAction == MonitorRecoveryAction.RETRY_INITIALIZATION) {
+                    TextButton(enabled = !busy,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        onClick = { perform { MonitorRuntime.retryMonitoring() } }) {
+                        Text(stringResource(R.string.monitor_retry_initialization))
+                    }
+                }
+                if (loading) CircularProgressIndicator()
+                if (loadFailed) Button(
+                    enabled = !busy,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    onClick = { loadRetry++; preferenceRetry++ },
+                ) { Text(stringResource(R.string.camera_retry)) }
+                if (preferenceError) TextButton(
+                    enabled = !busy,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    onClick = { preferenceRetry++; MonitorRuntime.configurationChanged() },
+                ) { Text(stringResource(R.string.monitor_retry)) }
+                if (!loading && !loadFailed && prefs?.monitoringEnabled != true) {
+                    enableBlocker?.let { Text(stringResource(it), color = if (it == R.string.monitor_enable_prerequisites)
+                        MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Button(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        enabled = editable && fieldsValid && guidedFieldsValid && readiness.canEnable,
+                        onClick = { perform {
+                            val target = requireNotNull(guidedTarget)
+                            selected = selected + target
+                            save()
+                            persistence.preferences.update { it.copy(monitoringEnabled = true) }
+                        } },
+                    ) { Text(stringResource(R.string.monitor_enable)) }
+                }
+                if (prefs?.monitoringEnabled == true) {
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        enabled = !busy,
+                        onClick = { perform {
+                            MonitorRuntime.service?.pauseForDisable()
+                            persistence.preferences.update { it.copy(monitoringEnabled = false) }
+                            preferenceRetry++
+                            MonitorRuntime.configurationChanged()
+                        } },
+                    ) { Text(stringResource(R.string.monitor_disable)) }
+                }
+                error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+                if (saved) Text(stringResource(R.string.monitor_saved))
+                Text(stringResource(R.string.monitor_reboot_notice), style = MaterialTheme.typography.bodySmall)
             }
         }
-        if (preferenceError) TextButton(onClick = {
-            preferenceRetry++; MonitorRuntime.configurationChanged()
-        }) { Text(stringResource(R.string.monitor_retry)) }
-        if (loading) CircularProgressIndicator()
-        if (loadFailed) Button(onClick = { loadRetry++; preferenceRetry++ }) { Text(stringResource(R.string.camera_retry)) }
+        TextButton(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            onClick = { advancedExpanded = !advancedExpanded },
+        ) {
+            Text(stringResource(if (advancedExpanded) R.string.monitor_hide_advanced else R.string.monitor_advanced_settings))
+        }
+        if (advancedExpanded) {
         DurationSetting(
             value = ceiling.value,
             unit = ceiling.unit,
@@ -317,32 +414,16 @@ fun MonitoringSetup() {
         }
         Text(stringResource(R.string.product_cap_notice))
         Text(stringResource(R.string.monitor_limits_notice))
+        }
       }
-      Surface(tonalElevation = 3.dp) {
+      if (advancedExpanded) Surface(tonalElevation = 3.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!fieldsValid) Text(stringResource(R.string.product_correct_fields), color = MaterialTheme.colorScheme.error)
             if (selected.none { name -> apps.any { it.packageName == name } }) Text(stringResource(R.string.no_targets))
-            error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
             if (saved) Text(stringResource(R.string.monitor_saved))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(modifier = Modifier.weight(1f), enabled = editable && fieldsValid,
-                    onClick = { perform { save() } }) { Text(stringResource(R.string.monitor_save)) }
-                Button(modifier = Modifier.weight(1f), enabled = editable && fieldsValid && accessReady &&
-                    prefs?.monitoringEnabled == false && selected.any { name -> apps.any { it.packageName == name } },
-                    onClick = { perform {
-                        require(MonitorAccess.usage(context) && MonitorAccess.accessibility(context) && MonitorRuntime.service != null)
-                        save(); persistence.preferences.update { it.copy(monitoringEnabled = true) }
-                    } }) { Text(stringResource(R.string.monitor_enable)) }
-            }
-            if (prefs?.monitoringEnabled == true) {
-                OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy,
-                    onClick = { perform {
-                        MonitorRuntime.service?.pauseForDisable()
-                        persistence.preferences.update { it.copy(monitoringEnabled = false) }
-                        preferenceRetry++; MonitorRuntime.configurationChanged()
-                    } }) { Text(stringResource(R.string.monitor_disable)) }
-            }
+            Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = editable && fieldsValid,
+                onClick = { perform { save() } }) { Text(stringResource(R.string.monitor_save)) }
         }
       }
     }
@@ -352,6 +433,16 @@ fun MonitoringSetup() {
 private fun ReadinessLine(@androidx.annotation.StringRes label: Int, ready: Boolean) {
     Text(stringResource(R.string.monitor_readiness_line, stringResource(label),
         stringResource(if (ready) R.string.monitor_ready else R.string.monitor_not_ready)))
+}
+
+@androidx.annotation.StringRes
+private fun MonitorReadinessState.label(): Int = when (this) {
+    MonitorReadinessState.OFF -> R.string.monitoring_disabled
+    MonitorReadinessState.ACCESS_REQUIRED -> R.string.monitor_permission_missing
+    MonitorReadinessState.CONNECTING -> R.string.monitor_starting
+    MonitorReadinessState.READY_TO_ENABLE -> R.string.monitor_ready_to_enable
+    MonitorReadinessState.ACTIVE -> R.string.monitor_healthy
+    MonitorReadinessState.FAILED -> R.string.monitor_initialization_failed
 }
 
 internal fun MonitorFailure.message(): Int = when (this) {

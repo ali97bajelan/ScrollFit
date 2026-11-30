@@ -2,7 +2,7 @@
     <string name="monitor_title">App monitoring and budgets</string>
     <string name="monitor_service_label">App monitoring in ScrollFit</string>
     <string name="monitor_service_description">Only the foreground app’s name is checked to calculate usage time and show limits. Screen text, messages, and page content are not read. You choose when to enable monitoring and can stop it at any time.</string>
-    <string name="monitor_explanation">Choose apps and set daily free time. Tap Enable monitoring to start. Changing settings, removing an app, or reopening ScrollFit never resets today’s usage.</string>
+    <string name="monitor_explanation">Choose one app and set its daily free time. Monitoring starts after you enable it. Changing settings, removing an app, or reopening ScrollFit never resets today’s usage.</string>
     <string name="monitor_permission_missing">Required access is missing; limits cannot be enforced.</string>
     <string name="monitor_service_stopped">The monitoring service is not ready. Open ScrollFit and check Accessibility settings.</string>
     <string name="monitor_healthy">Access is connected. Monitoring may still have gaps; review recorded usage in ScrollFit.</string>
@@ -25,7 +25,7 @@
     <string name="monitor_select_apps">Choose apps to monitor. System and essential apps are excluded.</string>
     <string name="monitor_no_apps">No selectable apps were found.</string>
     <string name="monitor_budget">Remaining: free %1$s, earned time %2$s, shared limit %3$s</string>
-    <string name="monitor_enable_prerequisites">Correct the values, choose an app, and make sure all three access checks are ready.</string>
+    <string name="monitor_enable_prerequisites">Correct the values, choose one app, and make sure both access grants and service initialization are ready.</string>
     <string name="monitor_usage_readiness">App usage access</string>
     <string name="monitor_accessibility_readiness">Accessibility service</string>
     <string name="monitor_service_readiness">Monitoring service</string>
@@ -46,4 +46,24 @@
     <string name="monitor_panel">Open Quick Settings</string>
     <string name="monitor_navigation_failed">Could not perform this action. Use a system button or navigation gesture instead.</string>
     <string name="monitor_limits_notice">Monitoring can miss usage. Removing access or stopping the service may disable limits; check its status and recorded time regularly.</string>
+    <string name="monitor_setup_target_step">Step 1: Choose one app</string>
+    <string name="monitor_setup_one_target">Choose one app to get started. You can configure more apps in Advanced settings.</string>
+    <string name="monitor_setup_choose_target">Choose an app</string>
+    <string name="monitor_setup_usage_step">Step 2: Grant app usage access</string>
+    <string name="monitor_setup_accessibility_step">Step 3: Turn on the monitoring service in Accessibility settings</string>
+    <string name="monitor_expected_service_label">Service name: %1$s</string>
+    <string name="monitor_connection_readiness">Monitoring service connection</string>
+    <string name="monitor_initialization_readiness">Service initialization</string>
+    <string name="monitor_ready_to_enable">Access and service are ready. You can enable monitoring.</string>
+    <string name="monitor_initialization_failed">The service could not finish initializing.</string>
+    <string name="monitor_enable_choose_target">Choose one app to continue.</string>
+    <string name="monitor_enable_blocked_usage">Grant app usage access to continue.</string>
+    <string name="monitor_enable_blocked_accessibility">Turn on the ScrollFit accessibility service to continue.</string>
+    <string name="monitor_enable_blocked_service">Waiting for ScrollFit to connect. Check Accessibility settings.</string>
+    <string name="monitor_enable_blocked_initialization">Waiting for the monitoring service to initialize.</string>
+    <string name="monitor_enable_blocked_failure">The service failed to initialize. Retry to continue.</string>
+    <string name="monitor_retry_initialization">Retry service initialization</string>
+    <string name="monitor_advanced_settings">Advanced budget settings</string>
+    <string name="monitor_hide_advanced">Hide advanced settings</string>
+    <string name="monitor_review_action">Review monitoring setup</string>
 </resources>

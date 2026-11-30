@@ -26,7 +26,7 @@ internal fun DashboardScreen(onSetup: () -> Unit, onEarn: (String?) -> Unit, onO
     var launchError by remember { mutableStateOf(false) }
     ProductPage(R.string.dashboard) {
         ProductContent(data) { snapshot ->
-            MonitoringHealthInfo(snapshot.preferences.monitoringEnabled)
+            MonitoringHealthInfo(snapshot.preferences.monitoringEnabled, data.revision, onSetup)
             Text(ProductFormatters.date(context, LocalDate.parse(snapshot.day)))
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -38,7 +38,6 @@ internal fun DashboardScreen(onSetup: () -> Unit, onEarn: (String?) -> Unit, onO
                 }
             }
             Text(stringResource(R.string.product_recorded_notice))
-            Button(onClick = onSetup) { Text(stringResource(R.string.monitor_title)) }
             if (snapshot.configs.isEmpty()) Text(stringResource(R.string.no_targets))
             snapshot.configs.forEach { config ->
                 val budget = snapshot.budgets.getValue(config.packageName)
