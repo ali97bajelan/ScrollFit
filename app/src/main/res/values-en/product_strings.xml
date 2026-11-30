@@ -59,4 +59,19 @@
     <string name="product_unavailable_target">This app can’t be monitored now. Its saved selection remains until you remove it.</string>
     <string name="product_remove_target">Remove from selected apps</string>
     <string name="product_award_limit">Daily reward cap</string>
+    <string name="home_setup_monitoring">Set up monitoring</string>
+    <string name="home_enable_monitoring">Enable monitoring</string>
+    <string name="home_recover_monitoring">Resolve monitoring issue</string>
+    <string name="home_open_target">Open %1$s</string>
+    <string name="home_earn_target">Earn time for %1$s</string>
+    <string name="settings_starting_presets_title">Optional starting presets</string>
+    <string name="settings_starting_presets_explanation">Choose one selected target and exercise. The preview uses the built-in allowance and exercise reward defaults; you can edit the values before saving.</string>
+    <string name="settings_starting_no_target">Select an installed target in Monitoring settings first.</string>
+    <string name="settings_starting_target">Target: %1$s</string>
+    <string name="settings_starting_exercise">Exercise: %1$s</string>
+    <string name="settings_starting_suggested">Suggested</string>
+    <string name="settings_starting_short">Short allowance</string>
+    <string name="settings_starting_preview">%1$s allowance · %2$s repetitions · %3$s reward</string>
+    <string name="settings_starting_edit_before_save">Edit the allowance, repetitions, and reward before saving.</string>
+    <string name="settings_starting_cancel">Cancel preset</string>
 </resources>

@@ -59,4 +59,19 @@
     <string name="product_unavailable_target">این برنامه فعلاً قابل پایش نیست. انتخاب ذخیره‌شده باقی می‌ماند تا آن را حذف کنید.</string>
     <string name="product_remove_target">حذف از برنامه‌های انتخاب‌شده</string>
     <string name="product_award_limit">سقف پاداش روزانه</string>
+    <string name="home_setup_monitoring">راه‌اندازی پایش</string>
+    <string name="home_enable_monitoring">فعال‌کردن پایش</string>
+    <string name="home_recover_monitoring">رفع مشکل پایش</string>
+    <string name="home_open_target">بازکردن %1$s</string>
+    <string name="home_earn_target">کسب زمان برای %1$s</string>
+    <string name="settings_starting_presets_title">پیش‌تنظیم‌های اختیاری آغاز</string>
+    <string name="settings_starting_presets_explanation">یک برنامهٔ انتخاب‌شده و یک ورزش را برگزینید. پیش‌نمایش از مقدارهای پیش‌فرض استفاده می‌کند و پیش از ذخیره می‌توانید آن‌ها را ویرایش کنید.</string>
+    <string name="settings_starting_no_target">ابتدا یک برنامهٔ نصب‌شده را در تنظیمات پایش انتخاب کنید.</string>
+    <string name="settings_starting_target">برنامه: %1$s</string>
+    <string name="settings_starting_exercise">ورزش: %1$s</string>
+    <string name="settings_starting_suggested">پیشنهادی</string>
+    <string name="settings_starting_short">زمان کوتاه</string>
+    <string name="settings_starting_preview">سهمیهٔ %1$s · %2$s تکرار · پاداش %3$s</string>
+    <string name="settings_starting_edit_before_save">پیش از ذخیره، سهمیه، تکرار و پاداش را ویرایش کنید.</string>
+    <string name="settings_starting_cancel">لغو پیش‌تنظیم</string>
 </resources>

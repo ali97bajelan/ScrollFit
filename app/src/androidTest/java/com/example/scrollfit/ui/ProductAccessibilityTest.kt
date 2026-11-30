@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -42,6 +44,9 @@ import com.example.scrollfit.core.data.CameraChoice
 import com.example.scrollfit.core.exercise.Exercise
 import com.example.scrollfit.core.pose.FramingIssue
 import com.example.scrollfit.core.settings.DurationUnit
+import com.example.scrollfit.core.settings.StartingPreset
+import com.example.scrollfit.core.settings.StartingPresets
+import com.example.scrollfit.monitoring.MonitorReadinessState
 import com.example.scrollfit.guide.ExerciseGuideContent
 import com.example.scrollfit.guide.PositionContent
 import com.example.scrollfit.guide.PositionUiState
@@ -236,5 +241,184 @@ class ProductAccessibilityTest {
         val textFields = compose.onAllNodes(hasSetTextAction())
         textFields[0].assertIsFocused()
         textFields[1].assertIsNotFocused()
+    }
+
+    @Test fun homeChoosesOneActionBeforeBudgetDetails() {
+        fun target(
+            packageName: String,
+            label: String = packageName,
+            spendable: Boolean = false,
+            earnable: Boolean = false,
+            paused: Boolean = false,
+            reason: Int = R.string.challenge_cap,
+        ) = HomeTargetOption(packageName, label, spendable, earnable, paused, reason)
+
+        assertEquals(
+            HomePrimaryAction.GuidedSetup,
+            chooseHomePrimaryAction(false, MonitorReadinessState.OFF, emptyList()),
+        )
+        assertEquals(
+            HomePrimaryAction.EnableMonitoring,
+            chooseHomePrimaryAction(false, MonitorReadinessState.READY_TO_ENABLE, listOf(target("first"))),
+        )
+        assertEquals(
+            HomePrimaryAction.RecoverMonitoring,
+            chooseHomePrimaryAction(true, MonitorReadinessState.CONNECTING, listOf(target("first"))),
+        )
+        assertEquals(
+            HomePrimaryAction.OpenTarget("first", "First"),
+            chooseHomePrimaryAction(true, MonitorReadinessState.ACTIVE, listOf(
+                target("first", "First", spendable = true),
+                target("second", "Second", spendable = true),
+            )),
+        )
+        assertEquals(
+            HomePrimaryAction.OpenTarget("second", "Second"),
+            chooseHomePrimaryAction(true, MonitorReadinessState.ACTIVE, listOf(
+                target("first", "First", earnable = true),
+                target("second", "Second", spendable = true),
+            )),
+        )
+        assertEquals(
+            HomePrimaryAction.EarnForTarget("first", "First"),
+            chooseHomePrimaryAction(true, MonitorReadinessState.ACTIVE, listOf(
+                target("first", "First", earnable = true),
+                target("second", "Second", earnable = true),
+            )),
+        )
+        val capped = chooseHomePrimaryAction(true, MonitorReadinessState.ACTIVE,
+            listOf(target("first", reason = R.string.challenge_cap)))
+        assertEquals(HomePrimaryAction.ExerciseOnly(R.string.challenge_cap), capped)
+        assertEquals(
+            HomePrimaryAction.ExerciseOnly(R.string.product_session_pending),
+            chooseHomePrimaryAction(true, MonitorReadinessState.ACTIVE,
+                listOf(target("first", paused = true, reason = R.string.product_session_pending))),
+        )
+
+        compose.setContent {
+            ScrollFitTheme {
+                Column {
+                    HomePrimaryAction(
+                        action = capped,
+                        onSetup = {}, onOpenTarget = {}, onEarn = {}, onExerciseOnly = {},
+                    )
+                    Text("budget details", Modifier.testTag("budget_details"))
+                }
+            }
+        }
+        val primaryButton = compose.onNodeWithTag("home_primary_button")
+        primaryButton.assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        assertEquals(1, compose.onAllNodesWithTag("home_primary_button").fetchSemanticsNodes().size)
+        assert(
+            compose.onNodeWithTag("home_primary_action").fetchSemanticsNode().boundsInRoot.top <
+                compose.onNodeWithTag("budget_details").fetchSemanticsNode().boundsInRoot.top,
+        )
+        compose.onNodeWithText(compose.activity.getString(R.string.challenge_cap))
+            .assertTextEquals(compose.activity.getString(R.string.challenge_cap))
+    }
+
+    @Test fun startingPresetPreviewsStayDraftedUntilSaveAndCancelRestoresPriorValues() {
+        val usageMs = 72_000L
+        val earnedCreditMs = 90_000L
+        compose.setContent {
+            ScrollFitTheme {
+                var selectedPreset by remember { mutableStateOf<StartingPreset?>(null) }
+                var allowance by remember { mutableStateOf(DurationDraft.fromMilliseconds(600_000L)) }
+                var repetitions by remember { mutableStateOf("5") }
+                var reward by remember { mutableStateOf(DurationDraft.fromMilliseconds(60_000L)) }
+                var backup by remember { mutableStateOf<List<String>?>(null) }
+                var savedAllowance by remember { mutableStateOf(allowance) }
+                var savedRepetitions by remember { mutableStateOf(repetitions) }
+                var savedReward by remember { mutableStateOf(reward) }
+                val exercise = Exercise.SQUAT
+                fun valueText(a: DurationDraft, reps: String, rewardDraft: DurationDraft) =
+                    "${a.value}/${a.unit.name}:$reps:${rewardDraft.value}/${rewardDraft.unit.name}"
+
+                Column {
+                    StartingPresetPanel(
+                        targetOptions = listOf("target.package" to "Target"),
+                        selectedTarget = "target.package",
+                        onTargetSelected = {},
+                        exercise = exercise,
+                        onExerciseSelected = {},
+                        preset = selectedPreset,
+                        allowance = allowance,
+                        onAllowanceValueChange = {
+                            allowance = allowance.copy(value = it, preservedMilliseconds = null)
+                        },
+                        onAllowanceUnitChange = { allowance = allowance.convertedTo(it, positive = false) ?: allowance },
+                        repetitions = repetitions,
+                        repetitionsValid = repetitions.toIntOrNull()?.let { it > 0 } == true,
+                        onRepetitionsChange = { repetitions = it },
+                        rewardDuration = reward,
+                        onRewardValueChange = { reward = reward.copy(value = it, preservedMilliseconds = null) },
+                        onRewardUnitChange = { reward = reward.convertedTo(it, positive = true) ?: reward },
+                        allowanceFocusRequester = remember { FocusRequester() },
+                        repetitionsFocusRequester = remember { FocusRequester() },
+                        rewardFocusRequester = remember { FocusRequester() },
+                        enabled = true,
+                        onChoosePreset = { option ->
+                            if (backup == null) backup = listOf(
+                                allowance.value, allowance.unit.name, allowance.preservedMilliseconds?.toString().orEmpty(),
+                                repetitions, reward.value, reward.unit.name, reward.preservedMilliseconds?.toString().orEmpty(),
+                            )
+                            val preview = StartingPresets.preview(option, exercise)
+                            allowance = DurationDraft.fromMilliseconds(preview.targetAllowanceMs)
+                            repetitions = preview.rewardRule.repetitions.toString()
+                            reward = DurationDraft.fromMilliseconds(preview.rewardRule.rewardSeconds * 1_000L)
+                            selectedPreset = option
+                        },
+                        onCancelPreset = {
+                            backup?.let {
+                                allowance = DurationDraft(it[0], DurationUnit.valueOf(it[1]), it[2].toLongOrNull())
+                                repetitions = it[3]
+                                reward = DurationDraft(it[4], DurationUnit.valueOf(it[5]), it[6].toLongOrNull())
+                            }
+                            backup = null
+                            selectedPreset = null
+                        },
+                        onOpenSetup = {},
+                    )
+                    Button(onClick = {
+                        savedAllowance = allowance
+                        savedRepetitions = repetitions
+                        savedReward = reward
+                        backup = null
+                        selectedPreset = null
+                    }) { Text(stringResource(R.string.monitor_save)) }
+                    Text(
+                        "saved=${valueText(savedAllowance, savedRepetitions, savedReward)};" +
+                            "draft=${valueText(allowance, repetitions, reward)};usage=$usageMs;credit=$earnedCreditMs",
+                        Modifier.testTag("starting_preset_state"),
+                    )
+                }
+            }
+        }
+
+        val suggested = compose.onNodeWithText(compose.activity.getString(R.string.settings_starting_suggested))
+        suggested.assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText(compose.activity.getString(R.string.settings_starting_short))
+            .assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        suggested.performClick()
+        compose.onNodeWithTag("starting_preset_state")
+            .assertTextEquals("saved=10/MINUTES:5:1/MINUTES;draft=30/MINUTES:10:2/MINUTES;usage=72000;credit=90000")
+
+        val fields = compose.onAllNodes(hasSetTextAction())
+        assertEquals(3, fields.fetchSemanticsNodes().size)
+        fields[0].performTextClearance(); fields[0].performTextInput("20")
+        fields[1].performTextClearance(); fields[1].performTextInput("6")
+        fields[2].performTextClearance(); fields[2].performTextInput("3")
+        compose.onNodeWithTag("starting_preset_state")
+            .assertTextEquals("saved=10/MINUTES:5:1/MINUTES;draft=20/MINUTES:6:3/MINUTES;usage=72000;credit=90000")
+        compose.onNodeWithText(compose.activity.getString(R.string.settings_starting_cancel))
+            .assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText(compose.activity.getString(R.string.monitor_save)).performClick()
+        compose.onNodeWithTag("starting_preset_state")
+            .assertTextEquals("saved=20/MINUTES:6:3/MINUTES;draft=20/MINUTES:6:3/MINUTES;usage=72000;credit=90000")
+
+        compose.onNodeWithText(compose.activity.getString(R.string.settings_starting_suggested)).performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.settings_starting_cancel)).performClick()
+        compose.onNodeWithTag("starting_preset_state")
+            .assertTextEquals("saved=20/MINUTES:6:3/MINUTES;draft=20/MINUTES:6:3/MINUTES;usage=72000;credit=90000")
     }
 }

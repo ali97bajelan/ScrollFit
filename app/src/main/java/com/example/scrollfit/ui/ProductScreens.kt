@@ -9,15 +9,103 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import com.example.scrollfit.R
 import com.example.scrollfit.challenge.label
 import com.example.scrollfit.core.budget.BudgetBlock
 import com.example.scrollfit.core.exercise.Exercise
-import com.example.scrollfit.monitoring.MonitorRuntime
+import com.example.scrollfit.monitoring.MonitorReadinessState
+import com.example.scrollfit.monitoring.rememberMonitorReadiness
 import com.example.scrollfit.ScrollFitApplication
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+
+internal data class HomeTargetOption(
+    val packageName: String,
+    val label: String,
+    val spendable: Boolean,
+    val earnable: Boolean,
+    val paused: Boolean,
+    @StringRes val blockedReason: Int,
+)
+
+internal sealed interface HomePrimaryAction {
+    data object GuidedSetup : HomePrimaryAction
+    data object EnableMonitoring : HomePrimaryAction
+    data object RecoverMonitoring : HomePrimaryAction
+    data class OpenTarget(val packageName: String, val label: String) : HomePrimaryAction
+    data class EarnForTarget(val packageName: String, val label: String) : HomePrimaryAction
+    data class ExerciseOnly(val reason: Int) : HomePrimaryAction
+}
+
+internal fun chooseHomePrimaryAction(
+    monitoringEnabled: Boolean,
+    readiness: MonitorReadinessState,
+    targets: List<HomeTargetOption>,
+): HomePrimaryAction {
+    if (targets.isEmpty()) return HomePrimaryAction.GuidedSetup
+    if (!monitoringEnabled) return HomePrimaryAction.EnableMonitoring
+    if (readiness != MonitorReadinessState.ACTIVE) return HomePrimaryAction.RecoverMonitoring
+
+    targets.firstOrNull { !it.paused && it.spendable }?.let {
+        return HomePrimaryAction.OpenTarget(it.packageName, it.label)
+    }
+    targets.firstOrNull { !it.paused && it.earnable }?.let {
+        return HomePrimaryAction.EarnForTarget(it.packageName, it.label)
+    }
+    val reason = targets.firstOrNull()?.blockedReason ?: R.string.challenge_unavailable
+    return HomePrimaryAction.ExerciseOnly(reason)
+}
+
+@Composable
+internal fun HomePrimaryAction(
+    action: HomePrimaryAction,
+    onSetup: () -> Unit,
+    onOpenTarget: (String) -> Unit,
+    onEarn: (String) -> Unit,
+    onExerciseOnly: () -> Unit,
+) {
+    Card(Modifier.fillMaxWidth().testTag("home_primary_action")) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val label = when (action) {
+                HomePrimaryAction.GuidedSetup -> R.string.home_setup_monitoring
+                HomePrimaryAction.EnableMonitoring -> R.string.home_enable_monitoring
+                HomePrimaryAction.RecoverMonitoring -> R.string.home_recover_monitoring
+                is HomePrimaryAction.OpenTarget -> R.string.home_open_target
+                is HomePrimaryAction.EarnForTarget -> R.string.home_earn_target
+                is HomePrimaryAction.ExerciseOnly -> null
+            }
+            if (action is HomePrimaryAction.ExerciseOnly) {
+                Text(stringResource(action.reason), style = MaterialTheme.typography.bodyMedium)
+                Button(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("home_primary_button"),
+                    onClick = onExerciseOnly,
+                ) { Text(stringResource(R.string.challenge_only)) }
+            } else {
+                Button(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("home_primary_button"),
+                    onClick = {
+                        when (action) {
+                            HomePrimaryAction.GuidedSetup,
+                            HomePrimaryAction.EnableMonitoring,
+                            HomePrimaryAction.RecoverMonitoring -> onSetup()
+                            is HomePrimaryAction.OpenTarget -> onOpenTarget(action.packageName)
+                            is HomePrimaryAction.EarnForTarget -> onEarn(action.packageName)
+                            is HomePrimaryAction.ExerciseOnly -> Unit
+                        }
+                    },
+                ) {
+                    Text(stringResource(requireNotNull(label), when (action) {
+                        is HomePrimaryAction.OpenTarget -> action.label
+                        is HomePrimaryAction.EarnForTarget -> action.label
+                        else -> ""
+                    }))
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun DashboardScreen(onSetup: () -> Unit, onEarn: (String?) -> Unit, onOnly: () -> Unit) {
@@ -26,7 +114,48 @@ internal fun DashboardScreen(onSetup: () -> Unit, onEarn: (String?) -> Unit, onO
     var launchError by remember { mutableStateOf(false) }
     ProductPage(R.string.dashboard) {
         ProductContent(data) { snapshot ->
-            MonitoringHealthInfo(snapshot.preferences.monitoringEnabled, data.revision, onSetup)
+            val readiness = rememberMonitorReadiness(snapshot.preferences.monitoringEnabled, data.revision)
+            val targets = snapshot.configs.mapNotNull { config ->
+                val app = snapshot.apps.firstOrNull { it.packageName == config.packageName } ?: return@mapNotNull null
+                val budget = snapshot.budgets[config.packageName] ?: return@mapNotNull null
+                val paused = snapshot.sessions[config.packageName]?.promptPending == true
+                val earnable = budget.blockedBy == BudgetBlock.APP_BUDGET &&
+                    budget.awardCapacityMs > 0 && budget.combinedRemainingMs > 0
+                val blockedReason = when {
+                    paused -> R.string.product_session_pending
+                    budget.blockedBy == BudgetBlock.COMBINED_CEILING || budget.combinedRemainingMs <= 0 ->
+                        R.string.challenge_ceiling
+                    budget.awardCapacityMs <= 0 -> R.string.challenge_cap
+                    budget.blockedBy == BudgetBlock.APP_BUDGET -> R.string.product_app_exhausted
+                    else -> R.string.challenge_unavailable
+                }
+                HomeTargetOption(
+                    packageName = config.packageName,
+                    label = app.label,
+                    spendable = budget.usableMs > 0 && budget.blockedBy == null,
+                    earnable = earnable,
+                    paused = paused,
+                    blockedReason = blockedReason,
+                )
+            }
+            val primaryAction = chooseHomePrimaryAction(
+                monitoringEnabled = snapshot.preferences.monitoringEnabled,
+                readiness = readiness.state,
+                targets = targets,
+            )
+            MonitoringHealthInfo(snapshot.preferences.monitoringEnabled, data.revision, onSetup, showReviewAction = false)
+            HomePrimaryAction(
+                action = primaryAction,
+                onSetup = onSetup,
+                onOpenTarget = { packageName ->
+                    try {
+                        val launch = requireNotNull(context.packageManager.getLaunchIntentForPackage(packageName))
+                        context.startActivity(launch)
+                    } catch (_: RuntimeException) { launchError = true }
+                },
+                onEarn = { packageName -> onEarn(packageName) },
+                onExerciseOnly = onOnly,
+            )
             Text(ProductFormatters.date(context, LocalDate.parse(snapshot.day)))
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -86,7 +215,6 @@ internal fun DashboardScreen(onSetup: () -> Unit, onEarn: (String?) -> Unit, onO
                 }
             }
             if (launchError) Text(stringResource(R.string.challenge_return_error), color = MaterialTheme.colorScheme.error)
-            Button(onClick = onOnly) { Text(stringResource(R.string.challenge_only)) }
             OutlinedButton(onClick = data::refresh, enabled = !data.loading) { Text(stringResource(R.string.product_refresh)) }
         }
     }

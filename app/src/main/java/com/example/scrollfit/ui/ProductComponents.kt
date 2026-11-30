@@ -82,7 +82,12 @@ internal fun NumberSetting(value: String, onChange: (String) -> Unit, @StringRes
 }
 
 @Composable
-internal fun MonitoringHealthInfo(enabled: Boolean, refreshKey: Any?, onSetup: () -> Unit) {
+internal fun MonitoringHealthInfo(
+    enabled: Boolean,
+    refreshKey: Any?,
+    onSetup: () -> Unit,
+    showReviewAction: Boolean = true,
+) {
     val readiness = rememberMonitorReadiness(enabled, refreshKey)
     Text(stringResource(readiness.state.label()), style = MaterialTheme.typography.titleMedium)
     if (readiness.failure != MonitorFailure.NONE) {
@@ -98,10 +103,12 @@ internal fun MonitoringHealthInfo(enabled: Boolean, refreshKey: Any?, onSetup: (
     }
     blockerMessage?.let { Text(stringResource(it)) }
     if (readiness.status.hasUnmonitoredGap) Text(stringResource(R.string.monitor_gap))
-    TextButton(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        onClick = onSetup,
-    ) { Text(stringResource(R.string.monitor_review_action)) }
+    if (showReviewAction) {
+        TextButton(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            onClick = onSetup,
+        ) { Text(stringResource(R.string.monitor_review_action)) }
+    }
 }
 
 @androidx.annotation.StringRes

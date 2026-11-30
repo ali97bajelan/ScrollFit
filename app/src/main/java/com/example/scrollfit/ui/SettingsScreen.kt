@@ -29,7 +29,10 @@ import com.example.scrollfit.core.exercise.RewardRule
 import com.example.scrollfit.core.settings.DurationInput
 import com.example.scrollfit.core.settings.DurationUnit
 import com.example.scrollfit.core.settings.SettingNumbers
+import com.example.scrollfit.core.settings.StartingPreset
+import com.example.scrollfit.core.settings.StartingPresets
 import com.example.scrollfit.monitoring.MonitorRuntime
+import com.example.scrollfit.monitoring.applyMonitoringSetupEdits
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -48,8 +51,10 @@ internal fun firstInvalidRewardDraft(
     rules: Map<Exercise, Pair<String, String>>,
     rewardUnits: Map<Exercise, String>,
     preservedMilliseconds: Map<String, Long>,
+    preferredExercise: Exercise? = null,
 ): InvalidRewardDraft? {
-    for (exercise in Exercise.entries) {
+    val order = listOfNotNull(preferredExercise) + Exercise.entries.filter { it != preferredExercise }
+    for (exercise in order) {
         val rule = rules.getValue(exercise)
         if (SettingNumbers.positiveInt(rule.first) == null) {
             return InvalidRewardDraft(exercise, RewardDraftInput.REPETITIONS)
@@ -122,14 +127,44 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
             var camera by rememberSaveable { mutableStateOf(initial.camera) }
             var exercise by rememberSaveable { mutableStateOf(initial.lastExercise) }
             var originalRules by remember { mutableStateOf(initial.rewardRules) }
+            var targetAllowanceDrafts by rememberSaveable(stateSaver = durationDraftMapSaver) {
+                mutableStateOf(snapshot.configs.associate { it.packageName to DurationDraft.fromMilliseconds(it.baseAllowanceMs) })
+            }
+            val startingTargetOptions = snapshot.configs.mapNotNull { config ->
+                snapshot.apps.firstOrNull { it.packageName == config.packageName }?.let { config.packageName to it.label }
+            }
+            var presetTarget by rememberSaveable {
+                mutableStateOf(startingTargetOptions.firstOrNull()?.first.orEmpty())
+            }
+            var presetExercise by rememberSaveable(initial.lastExercise) { mutableStateOf(initial.lastExercise) }
+            var selectedPreset by rememberSaveable { mutableStateOf<StartingPreset?>(null) }
+            var presetBackup by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+            val presetAllowanceFocusRequester = remember { FocusRequester() }
             var speechDirty by rememberSaveable { mutableStateOf(false) }
             var cameraDirty by rememberSaveable { mutableStateOf(false) }
             var exerciseDirty by rememberSaveable { mutableStateOf(false) }
-            val invalidReward = firstInvalidRewardDraft(rules, rewardUnits, rewardPreserved)
-            val valid = invalidReward == null
+            val selectedPresetTarget = snapshot.configs.firstOrNull { it.packageName == presetTarget }
+            val selectedPresetAllowance = selectedPresetTarget?.let { targetAllowanceDrafts[it.packageName] }
+            val presetAllowanceValid = selectedPreset == null ||
+                selectedPresetAllowance?.milliseconds(positive = false) != null
+            val invalidReward = firstInvalidRewardDraft(
+                rules, rewardUnits, rewardPreserved,
+                preferredExercise = presetExercise.takeIf { selectedPreset != null },
+            )
+            val valid = invalidReward == null && presetAllowanceValid
             val repetitionFocusers = remember { Exercise.entries.associateWith { FocusRequester() } }
             val durationFocusers = remember { Exercise.entries.associateWith { FocusRequester() } }
             var pendingInvalidReward by remember { mutableStateOf<InvalidRewardDraft?>(null) }
+            var pendingPresetAllowanceFocus by remember { mutableStateOf(false) }
+
+            LaunchedEffect(snapshot.configs.map { it.packageName to it.baseAllowanceMs }) {
+                val missingDrafts = snapshot.configs.filter { it.packageName !in targetAllowanceDrafts }
+                    .associate { it.packageName to DurationDraft.fromMilliseconds(it.baseAllowanceMs) }
+                if (missingDrafts.isNotEmpty()) targetAllowanceDrafts = targetAllowanceDrafts + missingDrafts
+                if (startingTargetOptions.none { it.first == presetTarget }) {
+                    presetTarget = startingTargetOptions.firstOrNull()?.first.orEmpty()
+                }
+            }
 
             fun focusFirstInvalidReward() {
                 val invalid = invalidReward ?: return
@@ -139,9 +174,87 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
                 if (submenu != SettingsSubmenu.REWARDS) submenu = SettingsSubmenu.REWARDS
             }
 
-            LaunchedEffect(submenu, pendingInvalidReward) {
-                val invalid = pendingInvalidReward ?: return@LaunchedEffect
+            fun focusFirstInvalidSetting() {
+                if (selectedPreset != null && !presetAllowanceValid) {
+                    saveFailed = false
+                    saveMessage = R.string.settings_validation_focus
+                    pendingPresetAllowanceFocus = true
+                    if (submenu != SettingsSubmenu.REWARDS) submenu = SettingsSubmenu.REWARDS
+                } else {
+                    focusFirstInvalidReward()
+                }
+            }
+
+            fun cancelStartingPreset() {
+                val backup = presetBackup
+                if (backup != null && backup.size == 9) {
+                    val targetName = backup[0]
+                    val allowanceUnit = runCatching { DurationUnit.valueOf(backup[2]) }.getOrNull()
+                    val exercise = runCatching { Exercise.valueOf(backup[4]) }.getOrNull()
+                    val rewardUnit = runCatching { DurationUnit.valueOf(backup[7]) }.getOrNull()
+                    if (allowanceUnit != null && exercise != null && rewardUnit != null) {
+                        targetAllowanceDrafts = targetAllowanceDrafts + (targetName to DurationDraft(
+                            backup[1], allowanceUnit, backup[3].toLongOrNull(),
+                        ))
+                        rules = rules + (exercise to (backup[5] to backup[6]))
+                        rewardUnits = rewardUnits + (exercise to rewardUnit.name)
+                        rewardPreserved = backup[8].toLongOrNull()?.let {
+                            rewardPreserved + (exercise.name to it)
+                        } ?: (rewardPreserved - exercise.name)
+                        presetTarget = targetName
+                        presetExercise = exercise
+                    }
+                }
+                selectedPreset = null
+                presetBackup = null
+                saveFailed = false
+                saveMessage = null
+            }
+
+            fun selectStartingPreset(preset: StartingPreset) {
+                val target = selectedPresetTarget ?: return
+                val allowance = selectedPresetAllowance ?: DurationDraft.fromMilliseconds(target.baseAllowanceMs)
+                if (presetBackup == null) {
+                    val rule = rules.getValue(presetExercise)
+                    presetBackup = arrayListOf(
+                        target.packageName,
+                        allowance.value,
+                        allowance.unit.name,
+                        allowance.preservedMilliseconds?.toString().orEmpty(),
+                        presetExercise.name,
+                        rule.first,
+                        rule.second,
+                        rewardUnits.getValue(presetExercise),
+                        rewardPreserved[presetExercise.name]?.toString().orEmpty(),
+                    )
+                }
+                val preview = StartingPresets.preview(preset, presetExercise)
+                val rewardDraft = DurationDraft.fromMilliseconds(
+                    Math.multiplyExact(preview.rewardRule.rewardSeconds, 1_000L),
+                )
+                targetAllowanceDrafts = targetAllowanceDrafts +
+                    (target.packageName to DurationDraft.fromMilliseconds(preview.targetAllowanceMs))
+                rules = rules + (presetExercise to (
+                    preview.rewardRule.repetitions.toString() to rewardDraft.value
+                ))
+                rewardUnits = rewardUnits + (presetExercise to rewardDraft.unit.name)
+                rewardPreserved = rewardDraft.preservedMilliseconds?.let {
+                    rewardPreserved + (presetExercise.name to it)
+                } ?: (rewardPreserved - presetExercise.name)
+                selectedPreset = preset
+                saveFailed = false
+                saveMessage = null
+            }
+
+            LaunchedEffect(submenu, pendingInvalidReward, pendingPresetAllowanceFocus) {
                 if (submenu != SettingsSubmenu.REWARDS) return@LaunchedEffect
+                if (pendingPresetAllowanceFocus) {
+                    withFrameNanos { }
+                    presetAllowanceFocusRequester.requestFocus()
+                    pendingPresetAllowanceFocus = false
+                    return@LaunchedEffect
+                }
+                val invalid = pendingInvalidReward ?: return@LaunchedEffect
                 withFrameNanos { }
                 when (invalid.input) {
                     RewardDraftInput.REPETITIONS -> repetitionFocusers.getValue(invalid.exercise).requestFocus()
@@ -152,7 +265,7 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
 
             fun saveSettings() {
                 if (!valid) {
-                    focusFirstInvalidReward()
+                    focusFirstInvalidSetting()
                     return
                 }
                 val savedRules = rules.mapValues { (item, value) -> RewardRule(
@@ -162,13 +275,51 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
                 val changedRules = savedRules.filter { (item, rule) -> originalRules[item] != rule }
                 val savedCamera = camera; val savedExercise = exercise; val savedSpeech = speech
                 val changeCamera = cameraDirty; val changeExercise = exerciseDirty; val changeSpeech = speechDirty
+                val targetName = presetTarget.takeIf { selectedPreset != null }
+                val targetAllowanceMs = targetName?.let {
+                    requireNotNull(targetAllowanceDrafts[it]?.milliseconds(positive = false))
+                }
+                val presetExerciseToSave = presetExercise
+                val presetRuleToSave = savedRules.getValue(presetExerciseToSave)
                 perform(SettingsAction.SAVE) {
-                    persistence.preferences.update { latest -> latest.copy(rewardRules = latest.rewardRules + changedRules,
-                        speechEnabled = if (changeSpeech) savedSpeech else latest.speechEnabled,
-                        camera = if (changeCamera) savedCamera else latest.camera,
-                        lastExercise = if (changeExercise) savedExercise else latest.lastExercise) }
-                    originalRules = savedRules; speechDirty = false; cameraDirty = false; exerciseDirty = false
+                    val repository = persistence.repository()
+                    val presetApplication = targetName?.let { packageName ->
+                        val currentTarget = requireNotNull(repository.targets().firstOrNull {
+                            it.packageName == packageName && it.selected
+                        })
+                        StartingPresets.applyDraft(
+                            target = currentTarget,
+                            preferences = initial,
+                            exercise = presetExerciseToSave,
+                            targetAllowanceMs = requireNotNull(targetAllowanceMs),
+                            rewardRule = presetRuleToSave,
+                        )
+                    }
+                    applyMonitoringSetupEdits(
+                        removedTargets = emptySet(),
+                        savedTargets = listOfNotNull(presetApplication?.target),
+                        removeTarget = repository::removeTarget,
+                        saveTarget = repository::saveTarget,
+                        writePreferences = {
+                            persistence.preferences.update { latest ->
+                                val presetRule = presetApplication?.preferences?.rewardRules
+                                    ?.get(presetExerciseToSave)
+                                latest.copy(
+                                    rewardRules = latest.rewardRules + changedRules +
+                                        presetRule?.let { mapOf(presetExerciseToSave to it) }.orEmpty(),
+                                    speechEnabled = if (changeSpeech) savedSpeech else latest.speechEnabled,
+                                    camera = if (changeCamera) savedCamera else latest.camera,
+                                    lastExercise = if (changeExercise) savedExercise else latest.lastExercise,
+                                )
+                            }
+                        },
+                        configurationChanged = MonitorRuntime::configurationChanged,
+                    )
+                    originalRules = savedRules
+                    speechDirty = false; cameraDirty = false; exerciseDirty = false
+                    selectedPreset = null; presetBackup = null
                     saveMessage = R.string.monitor_saved
+                    data.refresh()
                 }
             }
             when (submenu) {
@@ -197,7 +348,68 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
                 }
                 SettingsSubmenu.REWARDS -> SettingsContentCard {
                     Text(stringResource(R.string.product_defaults_notice))
-                    Exercise.entries.forEach { item ->
+                    val presetRule = rules.getValue(presetExercise)
+                    val presetRewardDraft = DurationDraft(
+                        value = presetRule.second,
+                        unit = DurationUnit.valueOf(rewardUnits.getValue(presetExercise)),
+                        preservedMilliseconds = rewardPreserved[presetExercise.name],
+                    )
+                    StartingPresetPanel(
+                        targetOptions = startingTargetOptions,
+                        selectedTarget = presetTarget,
+                        onTargetSelected = { presetTarget = it; saveMessage = null },
+                        exercise = presetExercise,
+                        onExerciseSelected = { presetExercise = it; saveMessage = null },
+                        preset = selectedPreset,
+                        allowance = selectedPresetAllowance,
+                        onAllowanceValueChange = { value ->
+                            val targetName = selectedPresetTarget?.packageName
+                            if (targetName != null) targetAllowanceDrafts = targetAllowanceDrafts +
+                                (targetName to requireNotNull(selectedPresetAllowance).copy(
+                                    value = value, preservedMilliseconds = null,
+                                ))
+                            saveMessage = null
+                        },
+                        onAllowanceUnitChange = { unit ->
+                            val targetName = selectedPresetTarget?.packageName
+                            val converted = selectedPresetAllowance?.convertedTo(unit, positive = false)
+                            if (targetName != null && converted != null) {
+                                targetAllowanceDrafts = targetAllowanceDrafts + (targetName to converted)
+                                saveMessage = null
+                            }
+                        },
+                        repetitions = presetRule.first,
+                        repetitionsValid = SettingNumbers.positiveInt(presetRule.first) != null,
+                        onRepetitionsChange = { value ->
+                            rules = rules + (presetExercise to (value to presetRule.second))
+                            saveMessage = null
+                        },
+                        rewardDuration = presetRewardDraft,
+                        onRewardValueChange = { value ->
+                            rules = rules + (presetExercise to (presetRule.first to value))
+                            rewardPreserved = rewardPreserved - presetExercise.name
+                            saveMessage = null
+                        },
+                        onRewardUnitChange = { unit ->
+                            val milliseconds = presetRewardDraft.milliseconds(positive = true)
+                            if (milliseconds != null && milliseconds % unit.milliseconds == 0L) {
+                                rules = rules + (presetExercise to (
+                                    presetRule.first to (milliseconds / unit.milliseconds).toString()
+                                ))
+                                rewardUnits = rewardUnits + (presetExercise to unit.name)
+                                rewardPreserved = rewardPreserved - presetExercise.name
+                                saveMessage = null
+                            }
+                        },
+                        allowanceFocusRequester = presetAllowanceFocusRequester,
+                        repetitionsFocusRequester = repetitionFocusers.getValue(presetExercise),
+                        rewardFocusRequester = durationFocusers.getValue(presetExercise),
+                        enabled = !busy,
+                        onChoosePreset = ::selectStartingPreset,
+                        onCancelPreset = ::cancelStartingPreset,
+                        onOpenSetup = onSetup,
+                    )
+                    Exercise.entries.filter { selectedPreset == null || it != presetExercise }.forEach { item ->
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(stringResource(item.label()), style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.semantics { heading() })
@@ -240,7 +452,7 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
                         failed = saveFailed,
                         failureMessage = R.string.settings_save_error_rewards,
                         message = saveMessage,
-                        onInvalidSave = ::focusFirstInvalidReward,
+                        onInvalidSave = ::focusFirstInvalidSetting,
                         onSave = { saveSettings() },
                     )
                 }
@@ -273,8 +485,8 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
                         failureMessage = R.string.settings_save_error_preferences,
                         message = saveMessage,
                         invalidSettingsLabel = R.string.settings_section_rewards,
-                        onFixInvalidSettings = ::focusFirstInvalidReward,
-                        onInvalidSave = ::focusFirstInvalidReward,
+                        onFixInvalidSettings = ::focusFirstInvalidSetting,
+                        onInvalidSave = ::focusFirstInvalidSetting,
                         onSave = { saveSettings() },
                     )
                 }
@@ -305,6 +517,147 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
             }
         }) { Text(stringResource(R.string.product_delete)) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.product_keep)) } })
+}
+
+@Composable
+internal fun StartingPresetPanel(
+    targetOptions: List<Pair<String, String>>,
+    selectedTarget: String,
+    onTargetSelected: (String) -> Unit,
+    exercise: Exercise,
+    onExerciseSelected: (Exercise) -> Unit,
+    preset: StartingPreset?,
+    allowance: DurationDraft?,
+    onAllowanceValueChange: (String) -> Unit,
+    onAllowanceUnitChange: (DurationUnit) -> Unit,
+    repetitions: String,
+    repetitionsValid: Boolean,
+    onRepetitionsChange: (String) -> Unit,
+    rewardDuration: DurationDraft,
+    onRewardValueChange: (String) -> Unit,
+    onRewardUnitChange: (DurationUnit) -> Unit,
+    allowanceFocusRequester: FocusRequester,
+    repetitionsFocusRequester: FocusRequester,
+    rewardFocusRequester: FocusRequester,
+    enabled: Boolean,
+    onChoosePreset: (StartingPreset) -> Unit,
+    onCancelPreset: () -> Unit,
+    onOpenSetup: () -> Unit,
+) {
+    var targetMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var exerciseMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.settings_starting_presets_title), style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.settings_starting_presets_explanation))
+        if (targetOptions.isEmpty()) {
+            Text(stringResource(R.string.settings_starting_no_target))
+            OutlinedButton(
+                onClick = onOpenSetup,
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.monitor_title)) }
+        } else {
+            Box {
+                OutlinedButton(
+                    onClick = { targetMenuExpanded = true },
+                    enabled = enabled && preset == null,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    val label = targetOptions.firstOrNull { it.first == selectedTarget }?.second
+                        ?: targetOptions.first().second
+                    Text(stringResource(R.string.settings_starting_target, label))
+                }
+                DropdownMenu(expanded = targetMenuExpanded, onDismissRequest = { targetMenuExpanded = false }) {
+                    targetOptions.forEach { (packageName, label) ->
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            enabled = enabled && preset == null,
+                            onClick = {
+                                targetMenuExpanded = false
+                                onTargetSelected(packageName)
+                            },
+                        )
+                    }
+                }
+            }
+            Box {
+                OutlinedButton(
+                    onClick = { exerciseMenuExpanded = true },
+                    enabled = enabled && preset == null,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.settings_starting_exercise, stringResource(exercise.label()))) }
+                DropdownMenu(expanded = exerciseMenuExpanded, onDismissRequest = { exerciseMenuExpanded = false }) {
+                    Exercise.entries.forEach { item ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(item.label())) },
+                            enabled = enabled && preset == null,
+                            onClick = {
+                                exerciseMenuExpanded = false
+                                onExerciseSelected(item)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        StartingPreset.entries.forEach { option ->
+            val preview = StartingPresets.preview(option, exercise)
+            SelectionRow(
+                selected = preset == option,
+                enabled = enabled && preset == null && selectedTarget.isNotBlank() && targetOptions.isNotEmpty(),
+                label = stringResource(if (option == StartingPreset.SUGGESTED)
+                    R.string.settings_starting_suggested else R.string.settings_starting_short),
+                onClick = { onChoosePreset(option) },
+            )
+            Text(stringResource(
+                R.string.settings_starting_preview,
+                duration(preview.targetAllowanceMs),
+                number(preview.rewardRule.repetitions),
+                duration(Math.multiplyExact(preview.rewardRule.rewardSeconds, 1_000L)),
+            ))
+        }
+        if (preset != null) {
+            Text(stringResource(R.string.settings_starting_edit_before_save))
+            allowance?.let {
+                DurationSetting(
+                    value = it.value,
+                    unit = it.unit,
+                    onValueChange = onAllowanceValueChange,
+                    onUnitChange = onAllowanceUnitChange,
+                    label = R.string.monitor_allowance_seconds,
+                    positive = false,
+                    enabled = enabled,
+                    preservedMilliseconds = it.preservedMilliseconds,
+                    focusRequester = allowanceFocusRequester,
+                )
+            }
+            NumberSetting(
+                value = repetitions,
+                onChange = onRepetitionsChange,
+                label = R.string.product_repetitions,
+                valid = repetitionsValid,
+                enabled = enabled,
+                focusRequester = repetitionsFocusRequester,
+            )
+            DurationSetting(
+                value = rewardDuration.value,
+                unit = rewardDuration.unit,
+                onValueChange = onRewardValueChange,
+                onUnitChange = onRewardUnitChange,
+                label = R.string.product_reward_seconds,
+                positive = true,
+                enabled = enabled,
+                preservedMilliseconds = rewardDuration.preservedMilliseconds,
+                focusRequester = rewardFocusRequester,
+            )
+            OutlinedButton(
+                onClick = onCancelPreset,
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.settings_starting_cancel)) }
+        }
+    }
 }
 
 @Composable

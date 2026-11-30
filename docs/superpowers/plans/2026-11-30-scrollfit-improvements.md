@@ -58,8 +58,8 @@ The task numbers map directly to proposal rank. Tasks 2 and 6 can be prepared in
 
 **Files** `app/src/main/java/com/example/scrollfit/ui/{ProductScreens,ScrollFitApp}.kt`, localized resources and `app/src/androidTest/java/com/example/scrollfit/ui/ProductAccessibilityTest.kt`.
 
-- [ ] Add `homeChoosesOneActionBeforeBudgetDetails` across no target, disabled, disconnected, spendable, exhausted eligible and capped fixtures. Include two targets to pin stable selection order.
-- [ ] Select the action from readiness and target decisions in spec order. Place it above details, keep each card's actions, and label the primary action with its target when relevant. Reuse Task 1 recovery navigation.
+- [x] Add `homeChoosesOneActionBeforeBudgetDetails` across no target, disabled, disconnected, spendable, exhausted eligible and capped fixtures. Include two targets to pin stable selection order.
+- [x] Select the action from readiness and target decisions in spec order. Place it above details, keep each card's actions, and label the primary action with its target when relevant. Reuse Task 1 recovery navigation.
 
 ### Task 5. Empty and partial History
 
@@ -87,8 +87,8 @@ The task numbers map directly to proposal rank. Tasks 2 and 6 can be prepared in
 
 **Files** `core/src/main/kotlin/com/example/scrollfit/core/settings/StartingPresets.kt` and its JVM test, `app/src/main/java/com/example/scrollfit/{monitoring/MonitoringSetup,ui/SettingsScreen}.kt`, localized resources and settings semantics fixtures.
 
-- [ ] Pin Suggested at a 30-minute allowance and Short allowance at 15 minutes. Both use the selected exercise's existing default rep/reward rule. Add tests that verify preview values, cancel, overrides, preserved accrued usage/credit and preservation of unrelated preferences.
-- [ ] Add a pure preset preview mapping that accepts the preset and selected `Exercise`, and returns the target allowance in milliseconds and `RewardRule`. Bind its output to the existing editable drafts and Task 6 save path. Require explicit save and use the existing validation and error behavior.
+- [x] Pin Suggested at a 30-minute allowance and Short allowance at 15 minutes. Both use the selected exercise's existing default rep/reward rule. Add tests that verify preview values, cancel, overrides, preserved accrued usage/credit and preservation of unrelated preferences.
+- [x] Add a pure preset preview mapping that accepts the preset and selected `Exercise`, and returns the target allowance in milliseconds and `RewardRule`. Bind its output to the existing editable drafts and Task 6 save path. Require explicit save and use the existing validation and error behavior.
 
 ### Task 9. Per-target scheduled focus
 

@@ -59,4 +59,19 @@
     <string name="product_unavailable_target">Cette application ne peut pas être suivie pour le moment. Sa sélection reste enregistrée jusqu’à son retrait.</string>
     <string name="product_remove_target">Retirer des applications sélectionnées</string>
     <string name="product_award_limit">Plafond quotidien de récompense</string>
+    <string name="home_setup_monitoring">Configurer le suivi</string>
+    <string name="home_enable_monitoring">Activer le suivi</string>
+    <string name="home_recover_monitoring">Résoudre le problème de suivi</string>
+    <string name="home_open_target">Ouvrir %1$s</string>
+    <string name="home_earn_target">Gagner du temps pour %1$s</string>
+    <string name="settings_starting_presets_title">Valeurs de départ facultatives</string>
+    <string name="settings_starting_presets_explanation">Choisissez une application sélectionnée et un exercice. L’aperçu utilise les valeurs initiales intégrées ; vous pouvez les modifier avant l’enregistrement.</string>
+    <string name="settings_starting_no_target">Sélectionnez d’abord une application installée dans les réglages du suivi.</string>
+    <string name="settings_starting_target">Application : %1$s</string>
+    <string name="settings_starting_exercise">Exercice : %1$s</string>
+    <string name="settings_starting_suggested">Valeur suggérée</string>
+    <string name="settings_starting_short">Limite courte</string>
+    <string name="settings_starting_preview">Limite : %1$s · %2$s répétitions · récompense : %3$s</string>
+    <string name="settings_starting_edit_before_save">Modifiez la limite, les répétitions et la récompense avant d’enregistrer.</string>
+    <string name="settings_starting_cancel">Annuler la sélection</string>
 </resources>

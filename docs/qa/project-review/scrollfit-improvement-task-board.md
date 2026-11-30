@@ -2,7 +2,7 @@
 
 Track implementation and final acceptance for the [ranked proposal](scrollfit-improvement-proposal.md). The [specification](../../superpowers/specs/2026-11-30-scrollfit-improvements.md) defines expected behavior. The [implementation plan](../../superpowers/plans/2026-11-30-scrollfit-improvements.md) contains the steps and emulator scenarios.
 
-**Implementation** 5 of 10 complete
+**Implementation** 7 of 10 complete
 
 **Emulator QA** Waiting for all implementation items
 
@@ -10,9 +10,7 @@ Track implementation and final acceptance for the [ranked proposal](scrollfit-im
 
 | ID | Task | Effort | Status | Deliverable |
 | --- | --- | --- | --- | --- |
-| 4 | [One primary action on Home](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-4-one-primary-action-on-home) | S | Ready | Put the appropriate next action above budget details. |
 | 7 | [Seven-completed-day recap](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-7-seven-completed-day-recap) | M | Ready | Show coverage-qualified weekly usage, earned time and exercise totals. |
-| 8 | [Preview editable starting presets](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-8-preview-editable-starting-presets) | S | Ready | Preview editable settings and apply them only on explicit save. |
 | 9 | [Per-target scheduled focus](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-9-per-target-scheduled-focus) | L | Ready | Enforce local focus windows and preserve valid credit for use after the window ends. |
 | 10 | [History scaling and measurement](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-10-prepare-history-scaling-measurement-and-conditional-change) | M | Ready | Prepare the baseline harness and equivalence fixtures. Implement bounded loading if the final measurement triggers it. |
 
@@ -34,8 +32,10 @@ No implementation tasks are currently in progress.
 | 1 | [Monitoring readiness and guided setup](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-1-monitoring-readiness-and-guided-setup) | M | Complete | One-target setup reflects actual grants and service state, with a clear recovery action. |
 | 2 | [Camera recovery and exercise-only copy](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-2-camera-recovery-and-exercise-only-copy) | M | Complete | Current-provider lens fallback, distinct camera recovery, current-run frame ownership and exercise-only copy are integrated with source-level fixtures. Full build and device verification remains in Task 11. |
 | 3 | [Blocked, awarded and usable result](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-3-blocked-awarded-and-usable-result) | M | Complete | Awards remain committed across return/read failures; results show target, saved award and fresh usable time or a retryable unavailable state, with target-return retry and Home. Idempotence, award-cap, restart, ceiling and session-pause fixtures are integrated. |
+| 4 | [One primary action on Home](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-4-one-primary-action-on-home) | S | Complete | A readiness-driven Home action prioritizes setup, enablement, recovery, spendable targets and eligible earning in that order, with stable displayed-order selection and an exercise-only reason when targets are capped or paused. |
 | 5 | [Empty and partial History](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-5-empty-and-partial-history) | S | Complete | History distinguishes empty, partial and fully monitored zero; it shows one unavailable-comparison explanation and setup/exercise actions when useful, while preserving coverage-qualified summaries and older dates. Empty/partial/zero fixtures are integrated. |
 | 6 | [Settings drafts and save recovery](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-6-settings-drafts-and-save-recovery) | M | Complete | Drafts survive failed writes, invalid saves focus the first invalid field, and section statuses are announced. Setup retries converge on the intended edits and enable only after writes; failure, retry and focus fixtures are integrated. |
+| 8 | [Preview editable starting presets](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-8-preview-editable-starting-presets) | S | Complete | Suggested and Short previews use the selected exercise defaults; the allowance and reward remain editable, cancel restores the prior draft, and explicit save changes only that target and exercise while preserving usage, credit and unrelated settings. |
 
 ## Updating the board
 
