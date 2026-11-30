@@ -15,4 +15,5 @@ enum class ComparisonBlock { INSUFFICIENT_COVERAGE, SCOPE_CHANGED, ZONE_CHANGED,
 data class UsageComparison(val previousMs: Long?, val currentMs: Long?, val deltaMs: Long?, val blockedBy: ComparisonBlock?)
 data class OutcomeSummary(val recentDays: List<DayOutcome>, val olderDays: List<DayOutcome>,
     val recordedUsageMs: Long?, val recordedAwardedMs: Long?, val activity: Map<Exercise, ExerciseOutcome>,
-    val dailyComparison: UsageComparison, val weeklyComparison: UsageComparison)
+    val dailyComparison: UsageComparison, val weeklyComparison: UsageComparison,
+    val recapDays: List<DayOutcome> = emptyList())

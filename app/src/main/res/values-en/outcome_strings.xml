@@ -1,5 +1,6 @@
 <resources>
-    <string name="outcome_seven_day_title">Seven day recorded outcomes</string>
+    <string name="outcome_seven_day_title">Last seven completed days</string>
+    <string name="outcome_recap_coverage">Comparable coverage: %1$s of 7 days</string>
     <string name="outcome_recorded_total">Recorded usage total: %1$s</string>
     <string name="outcome_awarded_total">Time awarded: %1$s</string>
     <string name="outcome_awarded_unknown">Awarded time: not recorded</string>

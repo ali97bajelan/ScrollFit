@@ -8,6 +8,41 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 class OutcomeAggregatorTest {
+    @Test fun weeklyRecapUsesSevenCompletedVisibleDays() {
+        val today = LocalDate.parse("2026-10-16")
+        val zone = ZoneId.of("UTC")
+        val days = (1L..14L).map { today.minusDays(it) }
+        val coverage = days.mapIndexed { i, day ->
+            val start = day.atStartOfDay(zone).toInstant().toEpochMilli()
+            CoverageInterval("d$i", "s$i", "boot", day.toString(), zone.id, 0, 86_400_000,
+                start, start + 86_400_000, setOf("app", "removed.app"))
+        }
+        val usage = days.map { DailyUsage("removed.app", it.toString(), 1000, 0, 2000) } +
+            DailyUsage("app", today.toString(), 9000, 0, 9000)
+        val combined = days.map { CombinedUsage(it.toString(), 1000) } + CombinedUsage(today.toString(), 9000)
+        val activities = listOf(
+            ExerciseActivity("a", null, days[0].toString(), Exercise.PUSH_UP, 5, 1000, 0),
+            ExerciseActivity("today", null, today.toString(), Exercise.PUSH_UP, 99, 1000, 0),
+        )
+        val history = VisibleHistory(usage, combined, activities, coverage)
+        val complete = OutcomeAggregator.summarize(history, today, zone)
+        assertEquals(7000L, complete.recordedUsageMs)
+        assertEquals(14000L, complete.recordedAwardedMs)
+        assertEquals(5L, complete.activity.getValue(Exercise.PUSH_UP).repetitions)
+        assertNull(complete.weeklyComparison.blockedBy)
+        assertEquals(7, complete.recapDays.count { it.coverage.comparable })
+
+        val mixed = OutcomeAggregator.summarize(
+            history.copy(coverage = coverage.filterNot { it.day == days[1].toString() },
+                hiddenUsageDays = setOf(days[2].toString()),
+                usage = usage.filterNot { it.day == days[2].toString() },
+                combined = combined.filterNot { it.day == days[2].toString() }), today, zone)
+        assertEquals(6000L, mixed.recordedUsageMs)
+        assertEquals(12000L, mixed.recordedAwardedMs)
+        assertEquals(5, mixed.recapDays.count { it.coverage.comparable })
+        assertEquals(ComparisonBlock.HIDDEN_HISTORY, mixed.weeklyComparison.blockedBy)
+    }
+
     @Test fun sevenDatesPreserveUnknownAndCompleteZero() {
         val today = LocalDate.parse("2026-10-16")
         val day = today.minusDays(1)

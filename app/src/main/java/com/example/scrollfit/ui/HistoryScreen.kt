@@ -128,34 +128,42 @@ internal fun HistoryContent(presentation: HistoryPresentation, loading: Boolean,
                 EmptyHistoryCard(onSetup, onExercise)
             }
         } else {
-            item(key = "week-title", contentType = "heading") {
-                Text(stringResource(R.string.outcome_seven_day_title), style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() })
-            }
-            item(key = "week-totals", contentType = "summary") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    summary.recordedUsageMs?.let { Text(stringResource(R.string.outcome_recorded_total, duration(it))) }
-                        ?: Text(stringResource(R.string.outcome_not_recorded))
-                    summary.recordedAwardedMs?.let { Text(stringResource(R.string.outcome_awarded_total, duration(it))) }
-                        ?: Text(stringResource(R.string.outcome_awarded_unknown))
-                    Text(stringResource(R.string.outcome_coverage_note))
-                }
-            }
-            item(key = "activity-title", contentType = "heading") {
-                Text(stringResource(R.string.outcome_weekly_activity), style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.semantics { heading() })
-            }
-            item(key = "activity-summary", contentType = "summary") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    summary.activity.forEach { (exercise, outcome) ->
-                        if (outcome.repetitions > 0 || outcome.activeDurationMs > 0) {
-                            Text(stringResource(exercise.label()))
-                            Text(stringResource(R.string.outcome_activity_detail,
-                                number(outcome.repetitions), duration(outcome.activeDurationMs)))
-                            if (outcome.exerciseOnlyRepetitions > 0 || outcome.exerciseOnlyDurationMs > 0) {
-                                Text(stringResource(R.string.outcome_exercise_only,
-                                    number(outcome.exerciseOnlyRepetitions), duration(outcome.exerciseOnlyDurationMs)))
+            item(key = "week-recap", contentType = "summary") {
+                Card(Modifier.fillMaxWidth().testTag("history_week_recap")) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.outcome_seven_day_title),
+                            style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                        Text(stringResource(R.string.outcome_recap_coverage,
+                            number(summary.recapDays.count { it.coverage.comparable }.toLong())))
+                        Text(stringResource(R.string.outcome_coverage_note))
+                        summary.recordedUsageMs?.let { Text(stringResource(R.string.outcome_recorded_total, duration(it))) }
+                            ?: Text(stringResource(R.string.outcome_not_recorded))
+                        summary.recordedAwardedMs?.let { Text(stringResource(R.string.outcome_awarded_total, duration(it))) }
+                            ?: Text(stringResource(R.string.outcome_awarded_unknown))
+                        Text(stringResource(R.string.outcome_weekly_activity), style = MaterialTheme.typography.titleMedium)
+                        if (summary.activity.values.none { it.repetitions > 0 || it.activeDurationMs > 0 }) {
+                            Text(stringResource(R.string.product_no_activity))
+                        }
+                        summary.activity.forEach { (exercise, outcome) ->
+                            if (outcome.repetitions > 0 || outcome.activeDurationMs > 0) {
+                                Text(stringResource(exercise.label()))
+                                Text(stringResource(R.string.outcome_activity_detail,
+                                    number(outcome.repetitions), duration(outcome.activeDurationMs)))
+                                if (outcome.exerciseOnlyRepetitions > 0 || outcome.exerciseOnlyDurationMs > 0) {
+                                    Text(stringResource(R.string.outcome_exercise_only,
+                                        number(outcome.exerciseOnlyRepetitions), duration(outcome.exerciseOnlyDurationMs)))
+                                }
                             }
+                        }
+                        Comparison(summary.weeklyComparison, R.string.outcome_weekly_comparison)
+                        summary.weeklyComparison.blockedBy?.let { reason ->
+                            Text(stringResource(when (reason) {
+                                ComparisonBlock.INSUFFICIENT_COVERAGE -> R.string.outcome_insufficient
+                                ComparisonBlock.SCOPE_CHANGED -> R.string.outcome_scope_changed
+                                ComparisonBlock.ZONE_CHANGED -> R.string.outcome_zone_changed
+                                ComparisonBlock.HIDDEN_HISTORY -> R.string.outcome_hidden_history
+                                ComparisonBlock.INCONSISTENT_ACCOUNTING -> R.string.outcome_inconsistent
+                            }), modifier = Modifier.testTag("history_no_comparison"))
                         }
                     }
                 }
@@ -163,17 +171,16 @@ internal fun HistoryContent(presentation: HistoryPresentation, loading: Boolean,
             item(key = "daily-comparison", contentType = "summary") {
                 Comparison(summary.dailyComparison, R.string.outcome_daily_comparison)
             }
-            item(key = "weekly-comparison", contentType = "summary") {
-                Comparison(summary.weeklyComparison, R.string.outcome_weekly_comparison)
-            }
             val comparisonsUnavailable = listOf(summary.dailyComparison, summary.weeklyComparison).any {
                 it.blockedBy != null || it.deltaMs == null
             }
             if (comparisonsUnavailable) {
                 item(key = "comparison-unavailable", contentType = "summary") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.outcome_comparison_unavailable),
-                            modifier = Modifier.testTag("history_no_comparison"))
+                        if (summary.weeklyComparison.blockedBy == null) {
+                            Text(stringResource(R.string.outcome_comparison_unavailable),
+                                modifier = Modifier.testTag("history_no_comparison"))
+                        }
                         if ((summary.recentDays + summary.olderDays).any {
                                 !it.inProgress && it.coverage.status != CoverageStatus.COMPLETE
                             }) {

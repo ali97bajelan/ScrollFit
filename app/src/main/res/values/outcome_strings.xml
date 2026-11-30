@@ -1,5 +1,6 @@
 <resources>
-    <string name="outcome_seven_day_title">نتایج ثبت‌شدهٔ هفت روز</string>
+    <string name="outcome_seven_day_title">نتایج هفت روز کامل‌شده</string>
+    <string name="outcome_recap_coverage">پوشش قابل‌مقایسه: %1$s از ۷ روز</string>
     <string name="outcome_recorded_total">مجموع استفادهٔ ثبت‌شده: %1$s</string>
     <string name="outcome_awarded_total">اعتبار اعطاشده: %1$s</string>
     <string name="outcome_awarded_unknown">اعتبار اعطاشده: ثبت نشده</string>

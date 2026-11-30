@@ -20,14 +20,15 @@ object OutcomeAggregator {
 
         val recent = (0..6).map { offset -> outcome(today.minusDays(offset.toLong())) }
         val older = days.filter { it < today.minusDays(6) }.map(::outcome)
-        val allActivity = aggregateActivity(recent.flatMap { index.activities(it.day) }, history.activityModes)
-        val completedRecent = recent.mapNotNull { it.combinedUsageMs }
-        val completedAwards = recent.mapNotNull { it.awardedMs }
+        val recapDays = (1L..7L).map { outcome(today.minusDays(it)) }
+        val allActivity = aggregateActivity(recapDays.flatMap { index.activities(it.day) }, history.activityModes)
+        val completedRecent = recapDays.mapNotNull { it.combinedUsageMs }
+        val completedAwards = recapDays.mapNotNull { it.awardedMs }
         return OutcomeSummary(recent, older,
             completedRecent.takeIf { it.isNotEmpty() }?.fold(0L, Math::addExact),
             completedAwards.takeIf { it.isNotEmpty() }?.fold(0L, Math::addExact), allActivity,
             compare(listOf(outcome(today.minusDays(2)), outcome(today.minusDays(1))), index, outcomes),
-            weeklyComparison(index, today, currentZone, ::outcome, outcomes))
+            weeklyComparison(index, today, currentZone, ::outcome, outcomes), recapDays)
     }
 
     private fun dayOutcome(day: LocalDate, index: HistoryIndex, today: LocalDate, fallbackZone: ZoneId): DayOutcome {

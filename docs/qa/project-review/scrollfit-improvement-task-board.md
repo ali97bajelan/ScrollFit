@@ -10,7 +10,6 @@ Track implementation and final acceptance for the [ranked proposal](scrollfit-im
 
 | ID | Task | Effort | Status | Deliverable |
 | --- | --- | --- | --- | --- |
-| 7 | [Seven-completed-day recap](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-7-seven-completed-day-recap) | M | Ready | Show coverage-qualified weekly usage, earned time and exercise totals. |
 | 9 | [Per-target scheduled focus](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-9-per-target-scheduled-focus) | L | Ready | Enforce local focus windows and preserve valid credit for use after the window ends. |
 | 10 | [History scaling and measurement](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-10-prepare-history-scaling-measurement-and-conditional-change) | M | Ready | Prepare the baseline harness and equivalence fixtures. Implement bounded loading if the final measurement triggers it. |
 
@@ -22,7 +21,9 @@ Track implementation and final acceptance for the [ranked proposal](scrollfit-im
 
 ## In progress
 
-No implementation tasks are currently in progress.
+| ID | Task | Effort | Status | Deliverable |
+| --- | --- | --- | --- | --- |
+| 7 | [Seven-completed-day recap](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-7-seven-completed-day-recap) | M | In progress | Recap and core fixture integrated; Android build verification blocked by dependency download, and the full core suite has a failing preset test. |
 
 
 ## Complete
