@@ -24,6 +24,12 @@
     <string name="outcome_activity_detail">%1$s répétitions ; durée active : %2$s</string>
     <string name="outcome_exercise_only">Exercice seul : %1$s répétitions ; %2$s</string>
     <string name="outcome_older_history">Historique antérieur</string>
+    <string name="outcome_empty_title">Aucun résultat n’a encore été enregistré</string>
+    <string name="outcome_empty_body">Configurez le suivi ou faites un exercice pour afficher vos résultats ici.</string>
+    <string name="outcome_empty_setup">Configurer le suivi</string>
+    <string name="outcome_empty_exercise">Commencer un exercice</string>
+    <string name="outcome_comparison_unavailable">Des données complètes et comparables ne sont pas disponibles pour une ou plusieurs périodes.</string>
+    <string name="outcome_review_setup">Vérifier les paramètres de suivi</string>
     <string name="outcome_insufficient">Données de suivi comparables insuffisantes.</string>
     <string name="outcome_scope_changed">Les applications sélectionnées ont changé ; comparaison impossible.</string>
     <string name="outcome_zone_changed">Le fuseau horaire a changé ; comparaison impossible.</string>

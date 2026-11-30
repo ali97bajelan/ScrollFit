@@ -50,10 +50,14 @@ import com.example.scrollfit.ui.ProductFormatters
 import kotlinx.coroutines.delay
 import java.text.NumberFormat
 
+internal fun attemptTargetLaunch(packageName: String, launch: (String) -> Boolean): Boolean =
+    try { launch(packageName) } catch (_: RuntimeException) { false }
+
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun ChallengeScreen(mode: ChallengeMode, target: String? = null, initialExercise: Exercise? = null,
-    onClose: () -> Unit, registerCancellation: ((() -> Unit)?) -> Unit = {}) {
+    onClose: () -> Unit, onHome: () -> Unit = onClose,
+    registerCancellation: ((() -> Unit)?) -> Unit = {}) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val owner = LocalLifecycleOwner.current
@@ -340,14 +344,42 @@ fun ChallengeScreen(mode: ChallengeMode, target: String? = null, initialExercise
             if (session != null) Text(stringResource(R.string.challenge_activity, session.repetitions,
                 ProductFormatters.duration(context, session.activeDurationMs)))
             if (result is CompletionResult.Awarded) {
-                Button(onClick = {
-                    try {
-                        val launch = context.packageManager.getLaunchIntentForPackage(result.award.packageName)
-                        if (launch != null) { context.startActivity(launch); close() }
-                        else returnError = true
-                    } catch (_: RuntimeException) { returnError = true }
+                val award = result.award
+                val targetLabel = flow.targets.firstOrNull { it.packageName == award.packageName }?.label
+                    ?: award.packageName
+                Text(stringResource(R.string.challenge_result_target, targetLabel))
+                when (val projection = flow.resultProjection) {
+                    is ChallengeResultProjection.Available -> Text(
+                        stringResource(R.string.challenge_usable_earned,
+                            ProductFormatters.duration(context, projection.usableEarnedMs)),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    is ChallengeResultProjection.Unavailable -> {
+                        Text(stringResource(R.string.challenge_usable_read_failed),
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        OutlinedButton(onClick = flow::retryAwardResultRead,
+                            enabled = !flow.resultReadInProgress,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.challenge_retry_usable_read))
+                        }
+                    }
+                    null -> Text(stringResource(R.string.challenge_usable_loading),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+                Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+                    returnError = !attemptTargetLaunch(award.packageName) { packageName ->
+                        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
+                        if (launchIntent == null) false else {
+                            context.startActivity(launchIntent)
+                            true
+                        }
+                    }
+                    if (!returnError) close()
                 }) { Text(stringResource(R.string.challenge_return)) }
                 if (returnError) Text(stringResource(R.string.challenge_return_error))
+                OutlinedButton(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = onHome) {
+                    Text(stringResource(R.string.challenge_home))
+                }
             }
         } else if (session != null) {
             if (flow.busy) Text(stringResource(R.string.challenge_saving))

@@ -18,6 +18,12 @@
     <string name="challenge_interrupted">The unfinished challenge ended. No reward was saved for it.</string>
     <string name="challenge_return">Return to the selected app</string>
     <string name="challenge_return_error">The app could not open. Your saved result is preserved.</string>
+    <string name="challenge_result_target">Target app: %1$s</string>
+    <string name="challenge_usable_loading">Checking earned time currently available…</string>
+    <string name="challenge_usable_earned">Earned time currently usable: %1$s</string>
+    <string name="challenge_usable_read_failed">The award is saved, but current usable earned time could not be checked.</string>
+    <string name="challenge_retry_usable_read">Retry balance check</string>
+    <string name="challenge_home">Return to ScrollFit Home</string>
     <string name="challenge_close">Close</string>
     <string name="challenge_storage_error">The result or challenge status could not be saved or read. Retry to check again.</string>
     <string name="challenge_offer_changed">The terms changed. Review the new terms and start again.</string>

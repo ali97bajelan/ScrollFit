@@ -20,6 +20,30 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import java.util.UUID
 
+internal sealed interface ChallengeResultProjection {
+    val award: Award
+
+    data class Available(override val award: Award, val usableEarnedMs: Long) : ChallengeResultProjection
+    data class Unavailable(override val award: Award) : ChallengeResultProjection
+}
+
+/** Focus-window eligibility can be folded into accessEligibleNow when Task 9 adds it. */
+internal fun projectChallengeResult(
+    award: Award,
+    budget: Budget,
+    accessEligibleNow: Boolean,
+    sessionPromptPending: Boolean,
+): ChallengeResultProjection.Available {
+    val usableEarnedMs = if (!accessEligibleNow || sessionPromptPending ||
+        budget.packageName != award.packageName || budget.day != award.day ||
+        budget.blockedBy == BudgetBlock.TARGET_UNAVAILABLE) {
+        0L
+    } else {
+        minOf(budget.earnedRemainingMs, budget.combinedRemainingMs)
+    }
+    return ChallengeResultProjection.Available(award, usableEarnedMs)
+}
+
 /** Main-thread UI owner. Database work survives navigation; eligibility does not. */
 internal class ChallengeFlow(private val app: ScrollFitApplication, val mode: ChallengeMode,
     private val initialTarget: String?, private val initialExercise: Exercise?) {
@@ -47,6 +71,8 @@ internal class ChallengeFlow(private val app: ScrollFitApplication, val mode: Ch
     var session by mutableStateOf<ChallengeSession?>(null); private set
     var phase by mutableStateOf<ChallengePhase?>(null); private set
     var result by mutableStateOf<CompletionResult?>(null); private set
+    var resultProjection by mutableStateOf<ChallengeResultProjection?>(null); private set
+    var resultReadInProgress by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     var error by mutableStateOf(false); private set
     var changed by mutableStateOf(false); private set
@@ -176,6 +202,8 @@ internal class ChallengeFlow(private val app: ScrollFitApplication, val mode: Ch
         session = ChallengeSession(challenge, policy, persistence.wallClock, persistence.monotonicClock)
         phase = ChallengePhase.RUNNING
         result = null
+        resultProjection = null
+        resultReadInProgress = false
         repetitions = 0
         interrupted = false
         cameraModelError = false
@@ -248,13 +276,48 @@ internal class ChallengeFlow(private val app: ScrollFitApplication, val mode: Ch
         scope.launch {
             try {
                 val persisted = active.complete()
-                // A committed award remains valid even if navigation occurred during delivery.
+                // Persisted completion owns the result; later reads and navigation never complete it again.
                 result = persisted; phase = active.phase
-                audio.controller.complete(persisted)
-                if (persisted is CompletionResult.Awarded) MonitorRuntime.configurationChanged()
+                try { audio.controller.complete(persisted) } catch (_: Exception) { }
+                if (persisted is CompletionResult.Awarded) {
+                    try { MonitorRuntime.configurationChanged() } catch (_: Exception) { }
+                    refreshAwardResult(persisted.award)
+                }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { error = true; phase = active.phase }
             finally { busy = false }
+        }
+    }
+
+    fun retryAwardResultRead() {
+        val award = (result as? CompletionResult.Awarded)?.award ?: return
+        if (resultReadInProgress) return
+        scope.launch { refreshAwardResult(award) }
+    }
+
+    private suspend fun refreshAwardResult(award: Award) {
+        resultReadInProgress = true
+        resultProjection = null
+        try {
+            val freshBudget = persistence.budgetEngine("challenge-result-${award.challengeId}")
+                .budget(award.packageName)
+            val sessionPromptPending = persistence.repository().session(award.packageName, award.day).promptPending
+            if ((result as? CompletionResult.Awarded)?.award?.challengeId == award.challengeId) {
+                resultProjection = projectChallengeResult(
+                    award = award,
+                    budget = freshBudget,
+                    accessEligibleNow = freshBudget.blockedBy != BudgetBlock.TARGET_UNAVAILABLE,
+                    sessionPromptPending = sessionPromptPending,
+                )
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            if ((result as? CompletionResult.Awarded)?.award?.challengeId == award.challengeId) {
+                resultProjection = ChallengeResultProjection.Unavailable(award)
+            }
+        } finally {
+            resultReadInProgress = false
         }
     }
 
@@ -267,6 +330,8 @@ internal class ChallengeFlow(private val app: ScrollFitApplication, val mode: Ch
         session = null
         phase = null
         result = null
+        resultProjection = null
+        resultReadInProgress = false
         offer = null
         changed = false
         repetitions = 0

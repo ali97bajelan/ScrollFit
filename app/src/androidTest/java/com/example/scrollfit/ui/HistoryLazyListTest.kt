@@ -6,13 +6,17 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.scrollfit.R
 import com.example.scrollfit.core.data.*
 import com.example.scrollfit.core.exercise.Exercise
 import com.example.scrollfit.core.outcomes.*
@@ -28,6 +32,90 @@ import java.util.concurrent.TimeUnit
 @RunWith(AndroidJUnit4::class)
 class HistoryLazyListTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun emptyPartialAndCompleteZeroAreDistinct() {
+        val today = LocalDate.parse("2026-10-17")
+        val yesterday = today.minusDays(1)
+        val zone = java.time.ZoneId.of("UTC")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dayStart = yesterday.atStartOfDay(zone).toInstant().toEpochMilli()
+        fun interval(id: String, coveredMs: Long) = CoverageInterval(
+            id = id,
+            recordingSessionId = id,
+            timelineId = "boot",
+            day = yesterday.toString(),
+            zoneId = zone.id,
+            startElapsedMs = 0,
+            endElapsedMs = coveredMs,
+            startEpochMs = dayStart,
+            endEpochMs = dayStart + coveredMs,
+            selectedPackages = setOf("app"),
+        )
+        fun presentation(history: VisibleHistory, hasRecordedData: Boolean) = HistoryPresentation(
+            summary = OutcomeAggregator.summarize(history, today, zone),
+            activityDays = emptySet(),
+            appNames = emptyMap(),
+            hasRecordedData = hasRecordedData,
+        )
+
+        var setupCalls = 0
+        var exerciseCalls = 0
+        compose.setContent {
+            ScrollFitTheme {
+                Box(Modifier.fillMaxSize().requiredSize(360.dp, 640.dp)) {
+                    HistoryContent(presentation(VisibleHistory(emptyList(), emptyList(), emptyList()), false),
+                        loading = false, onRefresh = {}, onSetup = { setupCalls++ }, onExercise = { exerciseCalls++ })
+                }
+            }
+        }
+        assertTrue(compose.onAllNodesWithTag("history_empty_state").fetchSemanticsNodes().isNotEmpty())
+        assertEquals(1, compose.onAllNodesWithTag("history_no_comparison").fetchSemanticsNodes().size)
+        compose.onNodeWithTag("history_empty_setup").assertHeightIsAtLeast(48.dp)
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("history_empty_exercise").assertHeightIsAtLeast(48.dp)
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.runOnIdle {
+            assertEquals(1, setupCalls)
+            assertEquals(1, exerciseCalls)
+        }
+
+        val partial = presentation(VisibleHistory(emptyList(), emptyList(), emptyList(),
+            coverage = listOf(interval("partial", 43_200_000L))), true)
+        assertEquals(CoverageStatus.PARTIAL,
+            partial.summary.recentDays.first { it.day == yesterday }.coverage.status)
+        assertEquals(null, partial.summary.recentDays.first { it.day == yesterday }.combinedUsageMs)
+        compose.setContent {
+            ScrollFitTheme {
+                Box(Modifier.fillMaxSize().requiredSize(360.dp, 640.dp)) {
+                    HistoryContent(partial, loading = false, onRefresh = {})
+                }
+            }
+        }
+        assertTrue(compose.onAllNodesWithTag("history_empty_state").fetchSemanticsNodes().isEmpty())
+        assertEquals(1, compose.onAllNodesWithTag("history_no_comparison").fetchSemanticsNodes().size)
+        assertTrue(compose.onAllNodesWithTag("history_comparison_values").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText(context.getString(R.string.outcome_not_recorded)).assertExists()
+
+        val completeZero = presentation(VisibleHistory(emptyList(), emptyList(), emptyList(),
+            coverage = listOf(interval("complete-zero", 86_400_000L))), true)
+        val zeroDay = completeZero.summary.recentDays.first { it.day == yesterday }
+        assertEquals(CoverageStatus.COMPLETE, zeroDay.coverage.status)
+        assertEquals(0L, zeroDay.combinedUsageMs)
+        assertEquals(0L, completeZero.summary.recordedUsageMs)
+        compose.setContent {
+            ScrollFitTheme {
+                Box(Modifier.fillMaxSize().requiredSize(360.dp, 640.dp)) {
+                    HistoryContent(completeZero, loading = false, onRefresh = {})
+                }
+            }
+        }
+        assertTrue(compose.onAllNodesWithTag("history_empty_state").fetchSemanticsNodes().isEmpty())
+        val expectedZero = context.getString(R.string.outcome_combined_usage,
+            ProductFormatters.duration(context, 0L))
+        val renderedZero = compose.onNodeWithTag("history_usage_${yesterday}")
+            .fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+        assertEquals(listOf(expectedZero), renderedZero)
+    }
 
     @Test fun thousandsOfDaysComposeLazilyAndOldestDayRemainsReachable() {
         val presentation = historyWithDays(1_095)

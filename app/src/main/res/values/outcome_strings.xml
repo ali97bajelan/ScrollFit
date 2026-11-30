@@ -24,6 +24,12 @@
     <string name="outcome_activity_detail">%1$s تکرار؛ زمان فعالیت: %2$s</string>
     <string name="outcome_exercise_only">فقط ورزش: %1$s تکرار؛ %2$s</string>
     <string name="outcome_older_history">سوابق قدیمی‌تر</string>
+    <string name="outcome_empty_title">هنوز نتیجه‌ای ثبت نشده است</string>
+    <string name="outcome_empty_body">با تنظیم پایش یا انجام یک تمرین، نتیجه‌ها در اینجا نمایش داده می‌شوند.</string>
+    <string name="outcome_empty_setup">تنظیم پایش</string>
+    <string name="outcome_empty_exercise">شروع تمرین</string>
+    <string name="outcome_comparison_unavailable">برای یک یا چند دوره، دادهٔ پایشِ کامل و قابل‌مقایسه در دسترس نیست.</string>
+    <string name="outcome_review_setup">بررسی تنظیمات پایش</string>
     <string name="outcome_insufficient">هنوز دادهٔ پایش کافی برای مقایسه وجود ندارد.</string>
     <string name="outcome_scope_changed">برنامه‌های انتخاب‌شده تغییر کرده‌اند؛ این دوره‌ها قابل مقایسه نیستند.</string>
     <string name="outcome_zone_changed">منطقهٔ زمانی تغییر کرده است؛ این دوره‌ها قابل مقایسه نیستند.</string>

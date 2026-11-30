@@ -3,6 +3,8 @@ package com.example.scrollfit.monitoring
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.scrollfit.core.budget.*
+import com.example.scrollfit.challenge.attemptTargetLaunch
+import com.example.scrollfit.challenge.projectChallengeResult
 import com.example.scrollfit.core.data.*
 import com.example.scrollfit.core.data.DurableRepository
 import com.example.scrollfit.core.exercise.Exercise
@@ -13,6 +15,7 @@ import com.example.scrollfit.platform.data.ExerciseGateDatabase
 import com.example.scrollfit.platform.data.RoomStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -119,6 +122,70 @@ class ProductionLoopTest {
 
             engine = BudgetEngine(store, clock, clock, "i03-boot") { preferences }
             assertEquals(17_000L, engine.budget("com.example.target").awardedMs)
+        }
+    }
+
+    @Test fun committedAwardSurvivesFailedReturnAndRestart() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val databaseName = "i03-${UUID.randomUUID()}.db"
+        var database = ExerciseGateDatabase.open(context, databaseName)
+        try {
+            val clock = TestClock()
+            var store = RoomStore(database)
+            var repository = DurableRepository(store, clock)
+            var preferences = AppPreferences(combinedCeilingMs = 100_000,
+                rewardRules = Exercise.entries.associateWith { RewardRule(repetitions = 2, rewardSeconds = 60) })
+            repository.saveTarget(TargetConfig("com.example.target", baseAllowanceMs = 0,
+                dailyAwardCapMs = 30_000))
+            var engine = BudgetEngine(store, clock, clock, "i03-boot") { preferences }
+
+            val offer = (engine.offer("com.example.target", Exercise.PUSH_UP, ChallengeMode.ADVANCE)
+                as OfferResult.Available).offer
+            assertEquals(30_000L, offer.rewardMs)
+            assertTrue(offer.reduced)
+            assertEquals(60_000L, offer.configuredRewardMs)
+            assertTrue(engine.start("saved-award", offer) is StartResult.Started)
+            val completed = engine.complete("saved-award", repetitions = 2) as CompletionResult.Awarded
+            assertEquals(30_000L, completed.award.amountMs)
+            assertFalse(attemptTargetLaunch(completed.award.packageName) { false })
+
+            database.close()
+            database = ExerciseGateDatabase.open(context, databaseName)
+            store = RoomStore(database)
+            repository = DurableRepository(store, clock)
+            engine = BudgetEngine(store, clock, clock, "i03-boot") { preferences }
+            assertEquals(completed.award, store.transaction { award("saved-award") })
+            assertEquals(ChallengeStatus.COMPLETED, repository.challenge("saved-award")?.status)
+
+            preferences = preferences.copy(combinedCeilingMs = 12_000)
+            val freshBudget = engine.budget(completed.award.packageName)
+            val projection = projectChallengeResult(
+                award = completed.award,
+                budget = freshBudget,
+                accessEligibleNow = freshBudget.blockedBy != BudgetBlock.TARGET_UNAVAILABLE,
+                sessionPromptPending = false,
+            )
+            assertEquals(completed.award.amountMs, projection.award.amountMs)
+            assertEquals(12_000L, projection.usableEarnedMs)
+            assertEquals(CompletionResult.Awarded(completed.award),
+                engine.complete("saved-award", repetitions = 0))
+            assertEquals(completed.award, store.transaction { award("saved-award") })
+            assertEquals(30_000L, repository.dailyUsage("com.example.target").awardedMs)
+            assertEquals(1, repository.activities().count { it.challengeId == "saved-award" })
+
+            repository.saveSession(SessionState(completed.award.packageName, completed.award.day,
+                promptPending = true))
+            val pausedProjection = projectChallengeResult(
+                award = completed.award,
+                budget = freshBudget,
+                accessEligibleNow = true,
+                sessionPromptPending = repository.session(completed.award.packageName,
+                    completed.award.day).promptPending,
+            )
+            assertEquals(0L, pausedProjection.usableEarnedMs)
+        } finally {
+            database.close()
+            context.deleteDatabase(databaseName)
         }
     }
 

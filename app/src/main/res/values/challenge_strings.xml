@@ -18,6 +18,12 @@
     <string name="challenge_interrupted">چالش ناتمام پایان یافت؛ پاداشی برای آن ثبت نشد.</string>
     <string name="challenge_return">بازگشت به برنامهٔ انتخاب‌شده</string>
     <string name="challenge_return_error">برنامه باز نشد؛ نتیجهٔ ثبت‌شده محفوظ است.</string>
+    <string name="challenge_result_target">برنامهٔ مقصد: %1$s</string>
+    <string name="challenge_usable_loading">در حال بررسی زمان اعتباریِ قابل‌استفاده…</string>
+    <string name="challenge_usable_earned">زمان اعتباریِ قابل‌استفادهٔ فعلی: %1$s</string>
+    <string name="challenge_usable_read_failed">پاداش ثبت شد، اما بررسی زمان اعتباریِ قابل‌استفاده ممکن نشد.</string>
+    <string name="challenge_retry_usable_read">بررسی دوبارهٔ موجودی</string>
+    <string name="challenge_home">بازگشت به خانهٔ اسکرول‌فیت</string>
     <string name="challenge_close">بستن</string>
     <string name="challenge_storage_error">ذخیره یا خواندن نتیجه یا وضعیت چالش ممکن نشد. برای بررسی دوباره تلاش کنید.</string>
     <string name="challenge_offer_changed">شرایط تغییر کرده است؛ شرایط تازه را ببینید و دوباره شروع کنید.</string>

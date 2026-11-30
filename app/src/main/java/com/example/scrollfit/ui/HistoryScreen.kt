@@ -26,6 +26,7 @@ internal data class HistoryPresentation(
     val activityDays: Set<String>,
     val appNames: Map<String, String>,
     val sourceRevision: Int = 0,
+    val hasRecordedData: Boolean = true,
 )
 
 internal fun prepareHistory(snapshot: ProductSnapshot): HistoryPresentation {
@@ -36,12 +37,16 @@ internal fun prepareHistory(snapshot: ProductSnapshot): HistoryPresentation {
         summary = OutcomeAggregator.summarize(history, today, zone),
         activityDays = history.activities.asSequence().map { it.day }.toSet(),
         appNames = snapshot.apps.associate { it.packageName to it.label },
+        hasRecordedData = history.usage.any { it.historyVisible } ||
+            history.combined.any { it.historyVisible } || history.activities.isNotEmpty() ||
+            history.coverage.any { it.historyVisible },
     )
 }
 
 @Composable
-internal fun HistoryScreen() {
-    HistoryHost(rememberProductData(history = true), prepare = ::prepareHistory)
+internal fun HistoryScreen(onSetup: () -> Unit, onExercise: () -> Unit) {
+    HistoryHost(rememberProductData(history = true), prepare = ::prepareHistory,
+        onSetup = onSetup, onExercise = onExercise)
 }
 
 /** Owns per-snapshot background preparation and discards delivery from stale generations. */
@@ -50,6 +55,8 @@ internal fun HistoryHost(
     data: ProductData,
     modifier: Modifier = Modifier,
     prepare: suspend (ProductSnapshot) -> HistoryPresentation,
+    onSetup: () -> Unit = {},
+    onExercise: () -> Unit = {},
 ) {
     val snapshot = data.snapshot
     val identity = SnapshotIdentity(snapshot)
@@ -90,7 +97,8 @@ internal fun HistoryHost(
             it.sourceRevision == data.revision && !data.loading && !data.failed
         }?.let { prepared ->
             key(identity) {
-                HistoryContent(prepared, data.loading, data::refresh, Modifier.weight(1f))
+                HistoryContent(prepared, data.loading, data::refresh, Modifier.weight(1f),
+                    onSetup = onSetup, onExercise = onExercise)
             }
         }
     }
@@ -104,7 +112,7 @@ private class SnapshotIdentity(private val snapshot: ProductSnapshot?) {
 
 @Composable
 internal fun HistoryContent(presentation: HistoryPresentation, loading: Boolean, onRefresh: () -> Unit,
-    modifier: Modifier = Modifier) {
+    modifier: Modifier = Modifier, onSetup: () -> Unit = {}, onExercise: () -> Unit = {}) {
     val summary = presentation.summary
     LazyColumn(modifier.fillMaxSize().testTag("history_list"),
         contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -115,57 +123,81 @@ internal fun HistoryContent(presentation: HistoryPresentation, loading: Boolean,
         item(key = "notice", contentType = "heading") {
             Text(stringResource(R.string.product_history_notice))
         }
-        item(key = "week-title", contentType = "heading") {
-            Text(stringResource(R.string.outcome_seven_day_title), style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() })
-        }
-        item(key = "week-totals", contentType = "summary") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                summary.recordedUsageMs?.let { Text(stringResource(R.string.outcome_recorded_total, duration(it))) }
-                    ?: Text(stringResource(R.string.outcome_not_recorded))
-                summary.recordedAwardedMs?.let { Text(stringResource(R.string.outcome_awarded_total, duration(it))) }
-                    ?: Text(stringResource(R.string.outcome_awarded_unknown))
-                Text(stringResource(R.string.outcome_coverage_note))
+        if (!presentation.hasRecordedData) {
+            item(key = "history-empty", contentType = "empty-state") {
+                EmptyHistoryCard(onSetup, onExercise)
             }
-        }
-        item(key = "activity-title", contentType = "heading") {
-            Text(stringResource(R.string.outcome_weekly_activity), style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() })
-        }
-        item(key = "activity-summary", contentType = "summary") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                summary.activity.forEach { (exercise, outcome) ->
-                    if (outcome.repetitions > 0 || outcome.activeDurationMs > 0) {
-                        Text(stringResource(exercise.label()))
-                        Text(stringResource(R.string.outcome_activity_detail,
-                            number(outcome.repetitions), duration(outcome.activeDurationMs)))
-                        if (outcome.exerciseOnlyRepetitions > 0 || outcome.exerciseOnlyDurationMs > 0) {
-                            Text(stringResource(R.string.outcome_exercise_only,
-                                number(outcome.exerciseOnlyRepetitions), duration(outcome.exerciseOnlyDurationMs)))
+        } else {
+            item(key = "week-title", contentType = "heading") {
+                Text(stringResource(R.string.outcome_seven_day_title), style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() })
+            }
+            item(key = "week-totals", contentType = "summary") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    summary.recordedUsageMs?.let { Text(stringResource(R.string.outcome_recorded_total, duration(it))) }
+                        ?: Text(stringResource(R.string.outcome_not_recorded))
+                    summary.recordedAwardedMs?.let { Text(stringResource(R.string.outcome_awarded_total, duration(it))) }
+                        ?: Text(stringResource(R.string.outcome_awarded_unknown))
+                    Text(stringResource(R.string.outcome_coverage_note))
+                }
+            }
+            item(key = "activity-title", contentType = "heading") {
+                Text(stringResource(R.string.outcome_weekly_activity), style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { heading() })
+            }
+            item(key = "activity-summary", contentType = "summary") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    summary.activity.forEach { (exercise, outcome) ->
+                        if (outcome.repetitions > 0 || outcome.activeDurationMs > 0) {
+                            Text(stringResource(exercise.label()))
+                            Text(stringResource(R.string.outcome_activity_detail,
+                                number(outcome.repetitions), duration(outcome.activeDurationMs)))
+                            if (outcome.exerciseOnlyRepetitions > 0 || outcome.exerciseOnlyDurationMs > 0) {
+                                Text(stringResource(R.string.outcome_exercise_only,
+                                    number(outcome.exerciseOnlyRepetitions), duration(outcome.exerciseOnlyDurationMs)))
+                            }
                         }
                     }
                 }
             }
-        }
-        item(key = "daily-comparison", contentType = "summary") {
-            Comparison(summary.dailyComparison, R.string.outcome_daily_comparison)
-        }
-        item(key = "weekly-comparison", contentType = "summary") {
-            Comparison(summary.weeklyComparison, R.string.outcome_weekly_comparison)
-        }
-        items(summary.recentDays, key = { "day:${it.day}" }, contentType = { "day" }) { day ->
-            Box(Modifier.testTag("history_card_${day.day}")) {
-                DayCard(day, day.day.toString() in presentation.activityDays, presentation.appNames)
+            item(key = "daily-comparison", contentType = "summary") {
+                Comparison(summary.dailyComparison, R.string.outcome_daily_comparison)
             }
-        }
-        if (summary.olderDays.isNotEmpty()) {
-            item(key = "older-history", contentType = "heading") {
-                Text(stringResource(R.string.outcome_older_history), style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() })
+            item(key = "weekly-comparison", contentType = "summary") {
+                Comparison(summary.weeklyComparison, R.string.outcome_weekly_comparison)
             }
-            items(summary.olderDays, key = { "day:${it.day}" }, contentType = { "day" }) { day ->
+            val comparisonsUnavailable = listOf(summary.dailyComparison, summary.weeklyComparison).any {
+                it.blockedBy != null || it.deltaMs == null
+            }
+            if (comparisonsUnavailable) {
+                item(key = "comparison-unavailable", contentType = "summary") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.outcome_comparison_unavailable),
+                            modifier = Modifier.testTag("history_no_comparison"))
+                        if ((summary.recentDays + summary.olderDays).any {
+                                !it.inProgress && it.coverage.status != CoverageStatus.COMPLETE
+                            }) {
+                            OutlinedButton(onClick = onSetup, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.outcome_review_setup))
+                            }
+                        }
+                    }
+                }
+            }
+            items(summary.recentDays, key = { "day:${it.day}" }, contentType = { "day" }) { day ->
                 Box(Modifier.testTag("history_card_${day.day}")) {
                     DayCard(day, day.day.toString() in presentation.activityDays, presentation.appNames)
+                }
+            }
+            if (summary.olderDays.isNotEmpty()) {
+                item(key = "older-history", contentType = "heading") {
+                    Text(stringResource(R.string.outcome_older_history), style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.semantics { heading() })
+                }
+                items(summary.olderDays, key = { "day:${it.day}" }, contentType = { "day" }) { day ->
+                    Box(Modifier.testTag("history_card_${day.day}")) {
+                        DayCard(day, day.day.toString() in presentation.activityDays, presentation.appNames)
+                    }
                 }
             }
         }
@@ -173,6 +205,28 @@ internal fun HistoryContent(presentation: HistoryPresentation, loading: Boolean,
             OutlinedButton(onClick = onRefresh, enabled = !loading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.product_refresh))
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyHistoryCard(onSetup: () -> Unit, onExercise: () -> Unit) {
+    Card(Modifier.fillMaxWidth().testTag("history_empty_state")) {
+        Column(Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.outcome_empty_title), style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.outcome_empty_body))
+            Text(stringResource(R.string.outcome_comparison_unavailable),
+                modifier = Modifier.testTag("history_no_comparison"))
+            Button(onClick = onSetup, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .testTag("history_empty_setup")) {
+                Text(stringResource(R.string.outcome_empty_setup))
+            }
+            OutlinedButton(onClick = onExercise, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .testTag("history_empty_exercise")) {
+                Text(stringResource(R.string.outcome_empty_exercise))
             }
         }
     }
@@ -192,7 +246,10 @@ private fun DayCard(day: DayOutcome, hasActivity: Boolean, appNames: Map<String,
             }))
             Text(stringResource(R.string.product_usage), style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() })
-            day.combinedUsageMs?.let { Text(stringResource(R.string.outcome_combined_usage, duration(it))) }
+            day.combinedUsageMs?.let {
+                Text(stringResource(R.string.outcome_combined_usage, duration(it)),
+                    modifier = Modifier.testTag("history_usage_${day.day}"))
+            }
                 ?: Text(stringResource(R.string.outcome_not_recorded))
             if (!day.accountingConsistent) Text(stringResource(R.string.outcome_accounting_inconsistent))
             day.perAppUsageMs.forEach { (pkg, ms) ->
@@ -234,15 +291,8 @@ private fun Comparison(value: UsageComparison, title: Int) {
             Text(stringResource(R.string.outcome_comparison_values,
                 stringResource(R.string.outcome_previous), duration(value.previousMs!!),
                 stringResource(R.string.outcome_current), duration(value.currentMs!!),
-                stringResource(change, duration(kotlin.math.abs(deltaMs)))))
-        } else {
-            Text(stringResource(when (value.blockedBy) {
-                ComparisonBlock.SCOPE_CHANGED -> R.string.outcome_scope_changed
-                ComparisonBlock.ZONE_CHANGED -> R.string.outcome_zone_changed
-                ComparisonBlock.HIDDEN_HISTORY -> R.string.outcome_hidden_history
-                ComparisonBlock.INCONSISTENT_ACCOUNTING -> R.string.outcome_inconsistent
-                else -> R.string.outcome_insufficient
-            }))
+                stringResource(change, duration(kotlin.math.abs(deltaMs)))),
+                modifier = Modifier.testTag("history_comparison_values"))
         }
     }
 }

@@ -48,6 +48,12 @@ fun ScrollFitApp() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
+    val returnHome = {
+        navController.navigate(Destination.DASHBOARD.route) {
+            popUpTo(Destination.DASHBOARD.route) { inclusive = false }
+            launchSingleTop = true
+        }
+    }
     val layoutDirection = if (LocalConfiguration.current.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL) LayoutDirection.Rtl else LayoutDirection.Ltr
     CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
         ScrollFitTheme {
@@ -103,21 +109,27 @@ fun ScrollFitApp() {
                             SpikeEntry()
                         }
                     }
-                    composable("challenge/advance") { ChallengeScreen(ChallengeMode.ADVANCE, onClose = { navController.popBackStack() }) }
+                    composable("challenge/advance") { ChallengeScreen(ChallengeMode.ADVANCE,
+                        onClose = { navController.popBackStack() }, onHome = returnHome) }
                     composable("challenge/advance/{target}") { entry ->
-                        ChallengeScreen(ChallengeMode.ADVANCE, target = entry.arguments?.getString("target"), onClose = { navController.popBackStack() })
+                        ChallengeScreen(ChallengeMode.ADVANCE, target = entry.arguments?.getString("target"),
+                            onClose = { navController.popBackStack() }, onHome = returnHome)
                     }
-                    composable("challenge/only") { ChallengeScreen(ChallengeMode.EXERCISE_ONLY, onClose = { navController.popBackStack() }) }
+                    composable("challenge/only") { ChallengeScreen(ChallengeMode.EXERCISE_ONLY,
+                        onClose = { navController.popBackStack() }, onHome = returnHome) }
                     composable("challenge/only/{exercise}") { entry ->
                         ChallengeScreen(ChallengeMode.EXERCISE_ONLY, initialExercise = Exercise.entries.firstOrNull {
                             it.name == entry.arguments?.getString("exercise")
-                        }, onClose = { navController.popBackStack() })
+                        }, onClose = { navController.popBackStack() }, onHome = returnHome)
                     }
                     composable("exercises") {
                         ExerciseCatalog(onExercise = { navController.navigate("challenge/only/${it.name}") },
                             onEarn = { navController.navigate("challenge/advance") })
                     }
-                    composable("history") { HistoryScreen() }
+                    composable("history") { HistoryScreen(
+                        onSetup = { navController.navigate("monitoring") },
+                        onExercise = { navController.navigate("challenge/only") },
+                    ) }
                     composable("settings") { SettingsScreen(onSetup = { navController.navigate("monitoring") }, onWelcome = { navController.navigate("welcome") }) }
                 }
             }

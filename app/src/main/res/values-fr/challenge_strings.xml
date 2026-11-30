@@ -18,6 +18,12 @@
     <string name="challenge_interrupted">Le défi inachevé est terminé. Aucune récompense n’a été enregistrée pour ce défi.</string>
     <string name="challenge_return">Revenir à l’application choisie</string>
     <string name="challenge_return_error">Impossible d’ouvrir l’application. Le résultat enregistré est conservé.</string>
+    <string name="challenge_result_target">Application cible : %1$s</string>
+    <string name="challenge_usable_loading">Vérification du temps gagné actuellement utilisable…</string>
+    <string name="challenge_usable_earned">Temps gagné actuellement utilisable : %1$s</string>
+    <string name="challenge_usable_read_failed">La récompense est enregistrée, mais le temps gagné utilisable n’a pas pu être vérifié.</string>
+    <string name="challenge_retry_usable_read">Vérifier le solde à nouveau</string>
+    <string name="challenge_home">Revenir à l’accueil de ScrollFit</string>
     <string name="challenge_close">Fermer</string>
     <string name="challenge_storage_error">Impossible d’enregistrer ou de lire le résultat ou l’état du défi. Réessayez pour vérifier.</string>
     <string name="challenge_offer_changed">Les conditions ont changé. Vérifiez les nouvelles conditions avant de recommencer.</string>

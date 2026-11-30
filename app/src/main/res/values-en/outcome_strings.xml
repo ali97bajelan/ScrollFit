@@ -24,6 +24,12 @@
     <string name="outcome_activity_detail">%1$s repetitions; active time %2$s</string>
     <string name="outcome_exercise_only">Exercise-only: %1$s repetitions; %2$s</string>
     <string name="outcome_older_history">Older history</string>
+    <string name="outcome_empty_title">Nothing has been recorded yet</string>
+    <string name="outcome_empty_body">Set up monitoring or complete an exercise to see results here.</string>
+    <string name="outcome_empty_setup">Set up monitoring</string>
+    <string name="outcome_empty_exercise">Start an exercise</string>
+    <string name="outcome_comparison_unavailable">Comparable, complete monitoring data is not available for one or more periods.</string>
+    <string name="outcome_review_setup">Review monitoring setup</string>
     <string name="outcome_insufficient">Not enough comparable monitoring data yet.</string>
     <string name="outcome_scope_changed">Selected apps changed, so these periods cannot be compared.</string>
     <string name="outcome_zone_changed">Time zone changed, so these periods cannot be compared.</string>
