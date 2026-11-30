@@ -40,6 +40,7 @@ dependencies {
     implementation(project(":core"))
     implementation(project(":platform"))
     implementation(libs.androidx.camera.view)
+    implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

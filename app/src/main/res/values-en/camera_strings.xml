@@ -25,4 +25,6 @@
     <string name="camera_cancel">Close camera</string>
     <string name="camera_debug_overlay">Show body landmarks; no image is saved</string>
     <string name="camera_preference_error">Could not read or save the camera choice. Try again; your budget and rewards are unchanged.</string>
+    <string name="camera_no_lens">No camera is available on this device. Check its connection and try again.</string>
+    <string name="camera_lens_unavailable">An unavailable camera cannot be selected on this device.</string>
 </resources>

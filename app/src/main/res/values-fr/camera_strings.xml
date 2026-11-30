@@ -25,4 +25,6 @@
     <string name="camera_cancel">Fermer la caméra</string>
     <string name="camera_debug_overlay">Afficher les repères du corps ; aucune image n’est enregistrée</string>
     <string name="camera_preference_error">Impossible de lire ou d’enregistrer le choix de caméra. Réessayez ; votre budget et vos récompenses restent inchangés.</string>
+    <string name="camera_no_lens">Aucune caméra n’est disponible sur cet appareil. Vérifiez sa connexion et réessayez.</string>
+    <string name="camera_lens_unavailable">Une caméra indisponible ne peut pas être sélectionnée sur cet appareil.</string>
 </resources>

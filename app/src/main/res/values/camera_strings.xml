@@ -26,4 +26,6 @@
     <string name="camera_cancel">بستن دوربین</string>
     <string name="camera_debug_overlay">نمایش نقاط بدن؛ بدون ذخیرهٔ تصویر</string>
     <string name="camera_preference_error">انتخاب دوربین خوانده یا ذخیره نشد. دوباره تلاش کنید؛ بودجه و پاداش تغییری نکرده‌اند.</string>
+    <string name="camera_no_lens">هیچ دوربینی در این دستگاه در دسترس نیست. اتصال دوربین را بررسی کرده و دوباره تلاش کنید.</string>
+    <string name="camera_lens_unavailable">دوربین غیرفعال در این دستگاه در دسترس نیست.</string>
 </resources>

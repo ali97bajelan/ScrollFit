@@ -10,7 +10,6 @@ Track implementation and final acceptance for the [ranked proposal](scrollfit-im
 
 | ID | Task | Effort | Status | Deliverable |
 | --- | --- | --- | --- | --- |
-| 2 | [Camera recovery and exercise-only copy](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-2-camera-recovery-and-exercise-only-copy) | M | Ready | Select an available lens and give actionable camera and tracking feedback. |
 | 6 | [Settings drafts and save recovery](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-6-settings-drafts-and-save-recovery) | M | Ready | Retain pending edits on failure and make validation and retry accessible. |
 
 ## Waiting on dependencies
@@ -28,7 +27,9 @@ Track implementation and final acceptance for the [ranked proposal](scrollfit-im
 
 ## In progress
 
-None.
+| ID | Task | Effort | Status | Deliverable |
+| --- | --- | --- | --- | --- |
+| 2 | [Camera recovery and exercise-only copy](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-2-camera-recovery-and-exercise-only-copy) | M | In progress | Implementation and fixtures added; build verification is blocked by unavailable Android Gradle Plugin artifacts. |
 
 ## Complete
 

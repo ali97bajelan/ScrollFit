@@ -70,6 +70,9 @@ fun CameraScreen(exercise: Exercise, onCancel: () -> Unit, challenge: ChallengeS
     var loadAttempt by remember { mutableIntStateOf(0) }
     var retry by remember { mutableIntStateOf(0) }
     var permission by remember { mutableStateOf(hasCameraPermission(context)) }
+    val availability = rememberCameraAvailability(permission, retry)
+    val lenses = (availability as? CameraAvailability.Available)?.lenses
+    val selectedCamera = lenses?.let { resolveCamera(camera, it) }
     var permissionRequestInFlight by remember { mutableStateOf(false) }
     val requestPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         permissionRequestInFlight = false
@@ -207,15 +210,21 @@ fun CameraScreen(exercise: Exercise, onCancel: () -> Unit, challenge: ChallengeS
             NumberFormat.getIntegerInstance(configuration.locales[0]).format(remaining)
         }
         PositionContent(
-            state = PositionUiState(exercise, camera, positionState.framing?.issue, trialJourney.ready,
+            state = PositionUiState(exercise, selectedCamera ?: camera, positionState.framing?.issue, trialJourney.ready,
                 starting = trialJourney.stage == GuideStage.STARTING || trialJourney.cancellationPending,
-                status = positionState.status, startAllowed = permission && loaded && !saving &&
+                status = when {
+                    !permission -> CameraPoseStatus.PERMISSION_REQUIRED
+                    availability is CameraAvailability.Failed -> CameraPoseStatus.CAMERA_ERROR
+                    lenses != null && lenses.isEmpty() -> CameraPoseStatus.CAMERA_UNAVAILABLE
+                    lenses == null -> CameraPoseStatus.INITIALIZING
+                    else -> positionState.status
+                }, startAllowed = permission && selectedCamera != null && loaded && !saving &&
                     !trialJourney.cancellationPending && !trialJourney.startInFlight,
-                controlsEnabled = trialJourney.stage == GuideStage.POSITION && loaded && !saving,
+                controlsEnabled = trialJourney.stage == GuideStage.POSITION && lenses != null && loaded && !saving,
                 countdownText = countdownText,
                 trackingAvailable = positionState.progress?.trackingAvailable == true,
-                runKey = positionRunKey),
-            onStart = { trialJourney.requestStart(permission && loaded && !saving) },
+                runKey = positionRunKey, availableLenses = lenses, noCamera = lenses?.isEmpty() == true),
+            onStart = { trialJourney.requestStart(permission && selectedCamera != null && loaded && !saving) },
             onCameraChanged = { choice -> trialJourney.resetPosition(); selectCamera(choice) },
             onHelp = { showingPositionHelp = true }, onClose = ::end,
             onRequestPermission = ::requestCameraPermission,
@@ -243,7 +252,7 @@ fun CameraScreen(exercise: Exercise, onCancel: () -> Unit, challenge: ChallengeS
             helpOpen = showingPositionHelp,
             preview = { previewModifier ->
                 Box(previewModifier, contentAlignment = Alignment.Center) {
-                    CameraViewport(exercise, camera, positionRunKey, modifier = Modifier.fillMaxSize(), enabled = loaded,
+                    CameraViewport(exercise, selectedCamera ?: camera, positionRunKey, modifier = Modifier.fillMaxSize(), enabled = loaded && selectedCamera != null,
                         overlay = { overlayState ->
                             GuideOverlay(exercise, overlayState.imageWidth, overlayState.imageHeight,
                                 overlayState.mirrored, visible = true, modifier = Modifier.fillMaxSize())
@@ -343,7 +352,7 @@ fun CameraScreen(exercise: Exercise, onCancel: () -> Unit, challenge: ChallengeS
             Text(stringResource(R.string.camera_privacy))
             Text(stringResource(instruction))
             Text(stringResource(if (challenge != null) R.string.challenge_active_notice else trialNotice))
-            Text(stringResource(if (camera == CameraChoice.FRONT) R.string.camera_selected_front else R.string.camera_selected_rear))
+            Text(stringResource(if (selectedCamera == CameraChoice.FRONT) R.string.camera_selected_front else R.string.camera_selected_rear))
             if (BuildConfig.DEBUG) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = overlay, onCheckedChange = { overlay = it })
@@ -352,7 +361,7 @@ fun CameraScreen(exercise: Exercise, onCancel: () -> Unit, challenge: ChallengeS
             }
         },
         preview = { previewModifier ->
-            CameraViewport(exercise, camera, runKey, previewModifier,
+            CameraViewport(exercise, selectedCamera ?: camera, runKey, previewModifier,
                 enabled = loaded, debugOverlay = overlay) { next ->
                 state = next
                 if (next.status == CameraPoseStatus.MODEL_ERROR && challenge != null) onModelError()

@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.scrollfit.R
+import com.example.scrollfit.core.data.ChallengeMode
 import com.example.scrollfit.feedback.AudioStatus
 import com.example.scrollfit.platform.pose.CameraPoseStatus
 import com.example.scrollfit.ui.ScrollFitTheme
@@ -33,6 +34,12 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class WorkoutAccessibilityTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun exerciseOnlyTermsDoNotShowAnAwardLabel() {
+        compose.setContent { ScrollFitTheme { ChallengeTerms(ChallengeMode.EXERCISE_ONLY, 10, 0L) } }
+        compose.onNodeWithText(compose.activity.getString(R.string.exercise_only_terms, 10)).assertExists()
+        compose.onNodeWithText(compose.activity.getString(R.string.challenge_terms, 10, 0L)).assertDoesNotExist()
+    }
 
     @Test fun challengeCountExposesProgressAndOnePoliteTrackingNode() {
         showWorkout(required = 10)

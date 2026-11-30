@@ -40,6 +40,8 @@ data class PositionUiState(
     val countdownText: String? = null,
     val trackingAvailable: Boolean = status == CameraPoseStatus.TRACKING,
     val runKey: String = "position",
+    val availableLenses: Set<CameraChoice>? = null,
+    val noCamera: Boolean = false,
 )
 
 /** Position camera content. The caller owns the camera session and its image-aligned overlay. */
@@ -70,7 +72,8 @@ fun PositionContent(
         startAllowed = state.startAllowed,
         starting = state.starting,
     )
-    val statusMessageId = rememberGuideStatusMessage(guideStatus)
+    val guideMessageId = rememberGuideStatusMessage(guideStatus)
+    val statusMessageId = if (state.noCamera) R.string.camera_no_lens else guideMessageId
     val helpFocusRequester = remember { FocusRequester() }
     val helpWasOpen = remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(helpOpen) {
@@ -93,7 +96,7 @@ fun PositionContent(
                         PositionRecovery(state, onRequestPermission, onOpenSettings, onRetryCamera)
                         recoveryContent()
                     }
-                    PositionCameraChoices(state.camera, onCameraChanged, state.controlsEnabled)
+                    PositionCameraChoices(if (state.noCamera) null else state.camera, onCameraChanged, state.controlsEnabled, state.availableLenses)
                     PositionActions(state, onStart, onHelp, onClose, helpFocusRequester, statusMessageId)
                 }
             }
@@ -108,7 +111,7 @@ fun PositionContent(
                     PositionRecovery(state, onRequestPermission, onOpenSettings, onRetryCamera)
                     recoveryContent()
                 }
-                PositionCameraChoices(state.camera, onCameraChanged, state.controlsEnabled)
+                PositionCameraChoices(if (state.noCamera) null else state.camera, onCameraChanged, state.controlsEnabled, state.availableLenses)
                 PositionActions(state, onStart, onHelp, onClose, helpFocusRequester, statusMessageId)
             }
         }
@@ -176,11 +179,6 @@ private fun PositionInformation(
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PositionStatus(state, statusMessageId)
-        val resources = guideResources(state.exercise)
-        Text(stringResource(resources.placement), style = MaterialTheme.typography.bodySmall)
-        if (state.issue != FramingIssue.SHOW_REQUIRED_PARTS) {
-            Text(stringResource(resources.coverage), style = MaterialTheme.typography.bodySmall)
-        }
         if (state.countdownText != null) {
             Text(stringResource(R.string.position_countdown_hint, state.countdownText),
                 style = MaterialTheme.typography.titleMedium)
@@ -208,14 +206,18 @@ private fun PositionStatus(state: PositionUiState, messageId: Int) {
 }
 
 @Composable
-private fun PositionCameraChoices(camera: CameraChoice, onCameraChanged: (CameraChoice) -> Unit, enabled: Boolean) {
+private fun PositionCameraChoices(camera: CameraChoice?, onCameraChanged: (CameraChoice) -> Unit, enabled: Boolean,
+    availableLenses: Set<CameraChoice>?) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.camera_choose_lens), style = MaterialTheme.typography.titleSmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CameraChoiceOption(CameraChoice.FRONT, camera, R.string.camera_front, onCameraChanged,
-                Modifier.weight(1f), enabled)
+                Modifier.weight(1f), enabled && (availableLenses == null || CameraChoice.FRONT in availableLenses))
             CameraChoiceOption(CameraChoice.REAR, camera, R.string.camera_rear, onCameraChanged,
-                Modifier.weight(1f), enabled)
+                Modifier.weight(1f), enabled && (availableLenses == null || CameraChoice.REAR in availableLenses))
+        }
+        if (availableLenses != null && availableLenses.size < 2) {
+            Text(stringResource(R.string.camera_lens_unavailable), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -223,7 +225,7 @@ private fun PositionCameraChoices(camera: CameraChoice, onCameraChanged: (Camera
 @Composable
 private fun CameraChoiceOption(
     choice: CameraChoice,
-    selectedCamera: CameraChoice,
+    selectedCamera: CameraChoice?,
     @StringRes label: Int,
     onCameraChanged: (CameraChoice) -> Unit,
     modifier: Modifier = Modifier,
@@ -235,7 +237,7 @@ private fun CameraChoiceOption(
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            RadioButton(selected = selected, onClick = null)
+            RadioButton(selected = selected, onClick = null, enabled = enabled)
             Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
         }
     }

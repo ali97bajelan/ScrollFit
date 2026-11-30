@@ -29,6 +29,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.scrollfit.R
 import com.example.scrollfit.ScrollFitApplication
 import com.example.scrollfit.camera.CameraViewport
+import com.example.scrollfit.camera.CameraAvailability
+import com.example.scrollfit.camera.rememberCameraAvailability
+import com.example.scrollfit.camera.resolveCamera
 import com.example.scrollfit.guide.ExerciseGuideDetails
 import com.example.scrollfit.guide.ExerciseGuideContent
 import com.example.scrollfit.guide.GuideOverlay
@@ -69,6 +72,10 @@ fun ChallengeScreen(mode: ChallengeMode, target: String? = null, initialExercise
         permissionRequestInFlight = true
         request.launch(Manifest.permission.CAMERA)
     }
+    var cameraRetry by remember { mutableIntStateOf(0) }
+    val availability = rememberCameraAvailability(permission, cameraRetry)
+    val lenses = (availability as? CameraAvailability.Available)?.lenses
+    val selectedCamera = lenses?.let { resolveCamera(flow.camera, it) }
     var returnError by remember { mutableStateOf(false) }
     val journey = remember(flow) {
         GuideJourney(flow.scope, flow.monotonicClock, flow::startForGuide, flow::cancelStartedChallenge,
@@ -176,17 +183,23 @@ fun ChallengeScreen(mode: ChallengeMode, target: String? = null, initialExercise
         val countdownText = journey.countdownRemaining?.let { remaining ->
             NumberFormat.getIntegerInstance(configuration.locales[0]).format(remaining)
         }
-        val startAllowed = permission && flow.offer is OfferResult.Available && !flow.busy &&
+        val startAllowed = permission && selectedCamera != null && flow.offer is OfferResult.Available && !flow.busy &&
             !flow.cancellationPending && !journey.cancellationPending && !journey.startInFlight
         PositionContent(
-            state = PositionUiState(exercise = journey.exercise ?: flow.exercise, camera = flow.camera,
+            state = PositionUiState(exercise = journey.exercise ?: flow.exercise, camera = selectedCamera ?: flow.camera,
                 issue = cameraState.framing?.issue, ready = journey.ready,
                 starting = journey.stage == GuideStage.STARTING || journey.cancellationPending,
-                status = cameraState.status, startAllowed = startAllowed,
-                controlsEnabled = journey.stage == GuideStage.POSITION && !flow.busy && !journey.cancellationPending,
+                status = when {
+                    !permission -> CameraPoseStatus.PERMISSION_REQUIRED
+                    availability is CameraAvailability.Failed -> CameraPoseStatus.CAMERA_ERROR
+                    lenses != null && lenses.isEmpty() -> CameraPoseStatus.CAMERA_UNAVAILABLE
+                    lenses == null -> CameraPoseStatus.INITIALIZING
+                    else -> cameraState.status
+                }, startAllowed = startAllowed,
+                controlsEnabled = journey.stage == GuideStage.POSITION && lenses != null && !flow.busy && !journey.cancellationPending,
                 countdownText = countdownText,
                 trackingAvailable = cameraState.progress?.trackingAvailable == true,
-                runKey = positionRunKey),
+                runKey = positionRunKey, availableLenses = lenses, noCamera = lenses?.isEmpty() == true),
             onStart = { journey.requestStart(startAllowed) },
             onCameraChanged = { choice -> journey.resetPosition(); flow.chooseCamera(choice) },
             onHelp = { showingPositionHelp = true }, onClose = { requestClose() },
@@ -194,7 +207,7 @@ fun ChallengeScreen(mode: ChallengeMode, target: String? = null, initialExercise
             onOpenSettings = {
                 context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     android.net.Uri.parse("package:${context.packageName}")))
-            }, onRetryCamera = { journey.resetPosition() },
+            }, onRetryCamera = { journey.resetPosition(); cameraRetry++ },
             recoveryContent = {
                 if (journey.positionChanged) Text(stringResource(R.string.position_changed_retry),
                     color = MaterialTheme.colorScheme.primary)
@@ -212,8 +225,8 @@ fun ChallengeScreen(mode: ChallengeMode, target: String? = null, initialExercise
             helpOpen = showingPositionHelp,
             preview = { previewModifier ->
                 Box(previewModifier, contentAlignment = Alignment.Center) {
-                    CameraViewport(exercise = journey.exercise ?: flow.exercise, camera = flow.camera,
-                        runKey = positionRunKey, modifier = Modifier.fillMaxSize(),
+                    CameraViewport(exercise = journey.exercise ?: flow.exercise, camera = selectedCamera ?: flow.camera,
+                        runKey = positionRunKey, modifier = Modifier.fillMaxSize(), enabled = selectedCamera != null,
                         overlay = { overlayState ->
                             GuideOverlay(exercise = journey.exercise ?: flow.exercise,
                                 imageWidth = overlayState.imageWidth, imageHeight = overlayState.imageHeight,
@@ -296,7 +309,7 @@ fun ChallengeScreen(mode: ChallengeMode, target: String? = null, initialExercise
                 Text(stringResource(R.string.challenge_active_notice))
             },
             preview = { previewModifier ->
-                CameraViewport(exercise = activeSession.challenge.exercise, camera = flow.camera,
+                CameraViewport(exercise = activeSession.challenge.exercise, camera = selectedCamera ?: flow.camera,
                     runKey = activeSession.challenge.id, modifier = previewModifier,
                     overlay = { overlayState ->
                         GuideOverlay(exercise = activeSession.challenge.exercise,
@@ -384,9 +397,9 @@ fun ChallengeScreen(mode: ChallengeMode, target: String? = null, initialExercise
                 }
                 when (val quote = flow.offer) {
                     is OfferResult.Available -> {
-                        Text(stringResource(R.string.challenge_terms, quote.offer.repetitionsRequired, quote.offer.rewardMs / 1000))
+                        ChallengeTerms(mode, quote.offer.repetitionsRequired, quote.offer.rewardMs / 1000)
                         if (mode != ChallengeMode.EXERCISE_ONLY) Text(stringResource(R.string.challenge_capacity, quote.offer.awardCapacityMs / 1000))
-                        if (quote.offer.reduced) Text(stringResource(R.string.challenge_reduced))
+                        if (mode != ChallengeMode.EXERCISE_ONLY && quote.offer.reduced) Text(stringResource(R.string.challenge_reduced))
                         if (flow.changed) Text(stringResource(R.string.challenge_offer_changed))
                         Text(stringResource(R.string.challenge_active_notice))
                         Button(onClick = { journey.showGuide(flow.exercise) },
@@ -404,6 +417,15 @@ fun ChallengeScreen(mode: ChallengeMode, target: String? = null, initialExercise
             }
         }
         Button(onClick = { close() }) { Text(stringResource(R.string.challenge_close)) }
+    }
+}
+
+@Composable
+internal fun ChallengeTerms(mode: ChallengeMode, repetitions: Int, rewardSeconds: Long) {
+    if (mode == ChallengeMode.EXERCISE_ONLY) {
+        Text(stringResource(R.string.exercise_only_terms, repetitions))
+    } else {
+        Text(stringResource(R.string.challenge_terms, repetitions, rewardSeconds))
     }
 }
 

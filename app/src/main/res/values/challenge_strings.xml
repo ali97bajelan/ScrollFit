@@ -34,4 +34,5 @@
     <string name="workout_end">پایان تمرین</string>
     <string name="workout_tracking_ready">تمام بدن در تصویر دیده می‌شود.</string>
     <string name="workout_tracking_lost">ردیابی مکث کرده است. بخش‌های لازم بدن را در کادر نگه دارید.</string>
+    <string name="exercise_only_terms">%1$d تکرار کامل انجام دهید.</string>
 </resources>

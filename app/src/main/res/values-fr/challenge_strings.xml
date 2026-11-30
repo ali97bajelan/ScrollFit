@@ -34,4 +34,5 @@
     <string name="workout_end">Terminer l’exercice</string>
     <string name="workout_tracking_ready">Votre corps est visible.</string>
     <string name="workout_tracking_lost">Suivi en pause. Gardez visibles les parties du corps requises.</string>
+    <string name="exercise_only_terms">Effectuez %1$d répétitions complètes.</string>
 </resources>

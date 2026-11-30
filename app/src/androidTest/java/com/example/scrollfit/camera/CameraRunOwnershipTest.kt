@@ -31,13 +31,14 @@ import org.junit.runner.RunWith
 class CameraRunOwnershipTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun helpRecompositionAndLateCallbacksRespectRunOwnership() {
+    @Test fun oldFramesAfterLensChangeAreIgnored() {
         val factory = RecordingCameraFactory()
         compose.setContent {
             val context = LocalContext.current
             val owner = LocalLifecycleOwner.current
             val preview = remember(context) { PreviewView(context) }
             var runKey by remember { mutableStateOf("first") }
+            var camera by remember { mutableStateOf(CameraChoice.REAR) }
             var helpOpen by remember { mutableStateOf(false) }
             var audioEnabled by remember { mutableStateOf(true) }
             var cameraVisible by remember { mutableStateOf(true) }
@@ -46,11 +47,11 @@ class CameraRunOwnershipTest {
                 Column {
                     Button(onClick = { helpOpen = !helpOpen }, modifier = Modifier.testTag("help")) { Text("Help") }
                     Button(onClick = { audioEnabled = !audioEnabled }, modifier = Modifier.testTag("audio")) { Text("Audio") }
-                    Button(onClick = { runKey = "second" }, modifier = Modifier.testTag("replace")) { Text("Replace") }
+                    Button(onClick = { camera = CameraChoice.FRONT; runKey = "second" }, modifier = Modifier.testTag("replace")) { Text("Replace") }
                     Button(onClick = { cameraVisible = false }, modifier = Modifier.testTag("dispose")) { Text("Dispose") }
                     if (helpOpen || audioEnabled) Text("State")
                     if (cameraVisible) {
-                        CameraViewportSurface(context, owner, preview, Exercise.SQUAT, CameraChoice.REAR, runKey,
+                        CameraViewportSurface(context, owner, preview, Exercise.SQUAT, camera, runKey,
                             Modifier.size(160.dp), enabled = true, permission = true, resumed = true,
                             debugOverlay = false, runFactory = factory) { delivered++ }
                     }
