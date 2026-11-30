@@ -59,11 +59,11 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
     fun perform(type: SettingsAction, action: suspend () -> Unit) {
         if (activeAction != null) return
         activeAction = type
-        monitoringFailed = false
-        saveFailed = false
-        deleteFailed = false
-        saveMessage = null
-        deleteMessage = null
+        when (type) {
+            SettingsAction.MONITORING -> monitoringFailed = false
+            SettingsAction.SAVE -> { saveFailed = false; saveMessage = null }
+            SettingsAction.DELETE_HISTORY -> { deleteFailed = false; deleteMessage = null }
+        }
         scope.launch {
             try { action() }
             catch (cancelled: CancellationException) { throw cancelled }
