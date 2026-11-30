@@ -39,6 +39,9 @@
     <string name="monitor_enable">Activer le suivi</string>
     <string name="monitor_disable">Arrêter le suivi</string>
     <string name="monitor_action_failed">L’opération n’a pas abouti. Vérifiez les valeurs et les autorisations ; l’utilisation précédente n’a pas été remise à zéro.</string>
+    <string name="monitor_setup_save_failed">Certains réglages de suivi n’ont pas été enregistrés. Vos modifications sont conservées. Réessayez avec les mêmes valeurs.</string>
+    <string name="monitor_retry_setup_save">Réessayer l’enregistrement</string>
+    <string name="monitor_setup_validation_focus">La première valeur invalide est sélectionnée. Corrigez-la, puis réessayez.</string>
     <string name="monitor_blocked">Temps d’utilisation écoulé</string>
     <string name="monitor_app_exhausted">Le temps gratuit et le temps gagné de cette application sont épuisés pour aujourd’hui. Vous pouvez en gagner davantage grâce à l’exercice tant que le plafond quotidien de récompense n’est pas atteint.</string>
     <string name="monitor_combined_exhausted">La limite quotidienne partagée d’utilisation des applications est atteinte. L’exercice ajoute du temps gagné sans relever cette limite ; le temps gagné reste disponible jusqu’à minuit.</string>

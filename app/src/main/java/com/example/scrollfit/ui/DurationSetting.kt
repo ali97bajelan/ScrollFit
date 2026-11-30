@@ -19,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
@@ -111,6 +113,7 @@ internal fun DurationSetting(
     positive: Boolean,
     enabled: Boolean,
     preservedMilliseconds: Long? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     var unitError by remember(value, unit, preservedMilliseconds) { mutableStateOf(false) }
     val milliseconds = preservedMilliseconds?.takeIf { !positive || it > 0L }
@@ -122,7 +125,8 @@ internal fun DurationSetting(
                 unitError = false
                 onValueChange(nextValue)
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = if (focusRequester == null) Modifier.fillMaxWidth()
+                else Modifier.fillMaxWidth().focusRequester(focusRequester),
             label = { Text(stringResource(label)) },
             enabled = enabled,
             singleLine = true,

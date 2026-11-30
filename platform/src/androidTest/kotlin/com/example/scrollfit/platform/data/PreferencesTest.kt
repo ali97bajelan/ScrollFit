@@ -52,6 +52,20 @@ class PreferencesTest {
             assertEquals(expected, repo.values.first())
             try { repo.update { it.copy(sessionBoundaryMs = 0) }; fail("invalid session") } catch (_: IllegalArgumentException) { }
             assertEquals(expected, repo.values.first())
+
+            val retriedRule = RewardRule(15, 120)
+            val retryDraft: (com.example.scrollfit.core.data.AppPreferences) -> com.example.scrollfit.core.data.AppPreferences = {
+                it.copy(camera = CameraChoice.REAR, rewardRules = it.rewardRules + (Exercise.SQUAT to retriedRule))
+            }
+            repo.update(retryDraft)
+            repo.update(retryDraft)
+            val retried = repo.values.first()
+            assertEquals(CameraChoice.REAR, retried.camera)
+            assertEquals(retriedRule, retried.rewardRules.getValue(Exercise.SQUAT))
+            assertEquals(expected.combinedCeilingMs, retried.combinedCeilingMs)
+            assertEquals(expected.sessionBoundaryMs, retried.sessionBoundaryMs)
+            assertEquals(expected.zeroBaseEnabled, retried.zeroBaseEnabled)
+            assertEquals(expected.speechEnabled, retried.speechEnabled)
         } finally {
             job.cancelAndJoin(); file.delete()
         }

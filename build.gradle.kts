@@ -1,8 +1,10 @@
 // Keep AGP's built-in Kotlin and the Compose/JVM compilers on the same version.
 buildscript {
     repositories {
-        google()
         mavenCentral()
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        maven { url = uri("https://maven.aliyun.com/repository/central") }
+        google()
     }
     dependencies {
         classpath(libs.kotlin.gradle.plugin)

@@ -8,6 +8,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -67,8 +69,10 @@ internal fun duration(milliseconds: Long): String {
 
 @Composable
 internal fun NumberSetting(value: String, onChange: (String) -> Unit, @StringRes label: Int,
-    valid: Boolean, enabled: Boolean = true, positive: Boolean = true) {
-    OutlinedTextField(value = value, onValueChange = onChange, modifier = Modifier.fillMaxWidth(),
+    valid: Boolean, enabled: Boolean = true, positive: Boolean = true, focusRequester: FocusRequester? = null) {
+    val fieldModifier = if (focusRequester == null) Modifier.fillMaxWidth()
+        else Modifier.fillMaxWidth().focusRequester(focusRequester)
+    OutlinedTextField(value = value, onValueChange = onChange, modifier = fieldModifier,
         label = { Text(stringResource(label)) }, enabled = enabled, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),

@@ -6,6 +6,10 @@
     <string name="settings_section_data_privacy">Data &amp; privacy</string>
     <string name="product_read_error">Saved data could not be read. Try again.</string>
     <string name="product_save_error">The action could not be saved. Try again.</string>
+    <string name="settings_save_error_rewards">Exercise rewards were not saved. Your edits are kept. Try Save again.</string>
+    <string name="settings_save_error_preferences">Workout preferences were not saved. Your edits are kept. Try Save again.</string>
+    <string name="settings_monitoring_action_failed">Monitoring could not be updated. Your settings are kept. Try the action again.</string>
+    <string name="settings_validation_focus">The first invalid exercise reward value is focused. Correct it, then save again.</string>
     <string name="product_metric">%1$s: %2$s</string>
     <string name="product_duration">%1$s hr %2$s min</string>
     <string name="product_combined_summary">Shared daily limit</string>

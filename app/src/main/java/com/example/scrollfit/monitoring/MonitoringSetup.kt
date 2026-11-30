@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -79,6 +80,12 @@ fun MonitoringSetup() {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
     var saved by remember { mutableStateOf(false) }
+    var validationMessage by remember { mutableStateOf(false) }
+    val ceilingFocusRequester = remember { FocusRequester() }
+    val sessionFocusRequester = remember { FocusRequester() }
+    val allowanceFocusers = remember { mutableMapOf<String, FocusRequester>() }
+    val capFocusers = remember { mutableMapOf<String, FocusRequester>() }
+    var pendingFocus by remember { mutableStateOf<FocusRequester?>(null) }
 
     LaunchedEffect(persistence, preferenceRetry) {
         try {
@@ -136,13 +143,13 @@ fun MonitoringSetup() {
         catch (_: Exception) { error = R.string.monitor_action_failed }
     }
 
-    fun perform(action: suspend () -> Unit) {
+    fun perform(failureMessage: Int = R.string.monitor_action_failed, action: suspend () -> Unit) {
         if (busy) return
         busy = true; error = null; saved = false
         scope.launch {
             try { action() }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { error = R.string.monitor_action_failed }
+            catch (_: Exception) { error = failureMessage }
             finally { busy = false }
         }
     }
@@ -159,16 +166,19 @@ fun MonitoringSetup() {
             requireNotNull(caps[it]?.milliseconds(positive = false))
         }
         val edits = TargetSettings.editsInMilliseconds(repository.targets(), selected, available, allowanceValues, capValues)
-        try {
-            for (name in edits.removed) repository.removeTarget(name)
-            for (config in edits.saved) repository.saveTarget(config)
-            persistence.preferences.update { it.copy(combinedCeilingMs = ceilingMs, zeroBaseEnabled = zeroBase,
-                sessionBoundaryMs = sessionBoundaryMs) }
-            configs = repository.targets(); refreshBudgets()
-        } finally {
-            // Room and DataStore are separate stores: reconcile even after a partially saved edit.
-            MonitorRuntime.configurationChanged()
-        }
+        applyMonitoringSetupEdits(
+            removedTargets = edits.removed,
+            savedTargets = edits.saved,
+            removeTarget = repository::removeTarget,
+            saveTarget = repository::saveTarget,
+            writePreferences = {
+                persistence.preferences.update { it.copy(combinedCeilingMs = ceilingMs, zeroBaseEnabled = zeroBase,
+                    sessionBoundaryMs = sessionBoundaryMs) }
+            },
+            configurationChanged = MonitorRuntime::configurationChanged,
+        )
+        configs = repository.targets()
+        refreshBudgets()
     }
     val fieldsValid = ceiling.milliseconds(positive = true) != null &&
         sessionBoundary.milliseconds(positive = true) != null &&
@@ -183,6 +193,38 @@ fun MonitoringSetup() {
             caps[name]?.milliseconds(positive = false) != null
     } == true
     val editable = !busy && !loading && !loadFailed && prefs != null && !preferenceError
+    fun firstInvalidSetupField(includeGuidedTarget: Boolean): FocusRequester? {
+        if (ceiling.milliseconds(positive = true) == null) return ceilingFocusRequester
+        if (sessionBoundary.milliseconds(positive = true) == null) return sessionFocusRequester
+        val selectedForValidation = selected + if (includeGuidedTarget) listOfNotNull(guidedTarget) else emptyList()
+        apps.filter { it.packageName in selectedForValidation }.forEach { app ->
+            if (allowances[app.packageName]?.milliseconds(positive = false) == null) {
+                return allowanceFocusers.getOrPut(app.packageName) { FocusRequester() }
+            }
+            if (caps[app.packageName]?.milliseconds(positive = false) == null) {
+                return capFocusers.getOrPut(app.packageName) { FocusRequester() }
+            }
+        }
+        return null
+    }
+    fun focusFirstInvalidSetupField(includeGuidedTarget: Boolean) {
+        val requester = firstInvalidSetupField(includeGuidedTarget) ?: return
+        validationMessage = true
+        query = ""
+        pendingFocus = requester
+        advancedExpanded = true
+    }
+    LaunchedEffect(advancedExpanded, pendingFocus) {
+        val requester = pendingFocus ?: return@LaunchedEffect
+        if (!advancedExpanded) {
+            advancedExpanded = true
+            return@LaunchedEffect
+        }
+        withFrameNanos { }
+        withFrameNanos { }
+        requester.requestFocus()
+        pendingFocus = null
+    }
     val enableBlocker = when {
         prefs?.monitoringEnabled == true -> null
         loading || loadFailed -> null
@@ -289,15 +331,26 @@ fun MonitoringSetup() {
                         MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
                     Button(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        enabled = editable && fieldsValid && guidedFieldsValid && readiness.canEnable,
-                        onClick = { perform {
-                            val target = requireNotNull(guidedTarget)
-                            selected = selected + target
-                            save()
-                            persistence.preferences.update { it.copy(monitoringEnabled = true) }
-                            saved = true
-                        } },
-                    ) { Text(stringResource(R.string.monitor_enable)) }
+                        enabled = editable && guidedApp != null &&
+                            (readiness.canEnable || !fieldsValid || !guidedFieldsValid),
+                        onClick = {
+                            val target = guidedTarget
+                            if (!fieldsValid || !guidedFieldsValid) {
+                                if (target != null) selected = selected + target
+                                focusFirstInvalidSetupField(includeGuidedTarget = true)
+                            } else if (readiness.canEnable) {
+                                perform(action = {
+                                    selected = selected + requireNotNull(target)
+                                    save()
+                                    persistence.preferences.update { it.copy(monitoringEnabled = true) }
+                                    saved = true
+                                }, failureMessage = R.string.monitor_setup_save_failed)
+                            }
+                        },
+                    ) {
+                        Text(stringResource(if (error == R.string.monitor_setup_save_failed)
+                            R.string.monitor_retry_setup_save else R.string.monitor_enable))
+                    }
                 }
                 if (prefs?.monitoringEnabled == true) {
                     OutlinedButton(
@@ -311,9 +364,13 @@ fun MonitoringSetup() {
                         } },
                     ) { Text(stringResource(R.string.monitor_disable)) }
                 }
+                if (validationMessage) Text(stringResource(R.string.monitor_setup_validation_focus),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-                if (saved) Text(stringResource(R.string.monitor_saved))
+                if (saved) Text(stringResource(R.string.monitor_saved),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 Text(stringResource(R.string.monitor_reboot_notice), style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -333,6 +390,7 @@ fun MonitoringSetup() {
             positive = true,
             enabled = editable,
             preservedMilliseconds = ceiling.preservedMilliseconds,
+            focusRequester = ceilingFocusRequester,
         )
         DurationSetting(
             value = sessionBoundary.value,
@@ -343,6 +401,7 @@ fun MonitoringSetup() {
             positive = true,
             enabled = editable,
             preservedMilliseconds = sessionBoundary.preservedMilliseconds,
+            focusRequester = sessionFocusRequester,
         )
         Text(stringResource(R.string.session_settings_explanation))
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(zeroBase, enabled = editable, role = Role.Checkbox,
@@ -380,6 +439,9 @@ fun MonitoringSetup() {
                     }
                     if (app.packageName in selected) {
                         val allowance = allowances[app.packageName] ?: DurationDraft.fromMilliseconds(1_800_000L)
+                        val allowanceFocusRequester = remember(app.packageName) {
+                            allowanceFocusers.getOrPut(app.packageName) { FocusRequester() }
+                        }
                         DurationSetting(
                             value = allowance.value,
                             unit = allowance.unit,
@@ -392,8 +454,12 @@ fun MonitoringSetup() {
                             positive = false,
                             enabled = editable,
                             preservedMilliseconds = allowance.preservedMilliseconds,
+                            focusRequester = allowanceFocusRequester,
                         )
                         val cap = caps[app.packageName] ?: DurationDraft.fromMilliseconds(1_200_000L)
+                        val capFocusRequester = remember(app.packageName) {
+                            capFocusers.getOrPut(app.packageName) { FocusRequester() }
+                        }
                         DurationSetting(
                             value = cap.value,
                             unit = cap.unit,
@@ -406,6 +472,7 @@ fun MonitoringSetup() {
                             positive = false,
                             enabled = editable,
                             preservedMilliseconds = cap.preservedMilliseconds,
+                            focusRequester = capFocusRequester,
                         )
                     }
                     budgets[app.packageName]?.let { budget -> Text(stringResource(R.string.monitor_budget,
@@ -426,9 +493,17 @@ fun MonitoringSetup() {
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!fieldsValid) Text(stringResource(R.string.product_correct_fields), color = MaterialTheme.colorScheme.error)
             if (selected.none { name -> apps.any { it.packageName == name } }) Text(stringResource(R.string.no_targets))
-            if (saved) Text(stringResource(R.string.monitor_saved))
-            Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = editable && fieldsValid,
-                onClick = { perform { save(); saved = true } }) { Text(stringResource(R.string.monitor_save)) }
+            if (saved) Text(stringResource(R.string.monitor_saved),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = editable,
+                onClick = {
+                    if (!fieldsValid) focusFirstInvalidSetupField(includeGuidedTarget = false)
+                    else perform(action = { save(); saved = true },
+                        failureMessage = R.string.monitor_setup_save_failed)
+                }) {
+                Text(stringResource(if (error == R.string.monitor_setup_save_failed)
+                    R.string.monitor_retry_setup_save else R.string.monitor_save))
+            }
         }
       }
     }
@@ -461,4 +536,21 @@ internal fun MonitorFailure.message(): Int = when (this) {
     MonitorFailure.METADATA -> R.string.monitor_metadata_failed
     MonitorFailure.REGISTRATION -> R.string.monitor_registration_failed
     MonitorFailure.NAVIGATION -> R.string.monitor_navigation_failed
+}
+
+internal suspend fun applyMonitoringSetupEdits(
+    removedTargets: Set<String>,
+    savedTargets: List<TargetConfig>,
+    removeTarget: suspend (String) -> Unit,
+    saveTarget: suspend (TargetConfig) -> Unit,
+    writePreferences: suspend () -> Unit,
+    configurationChanged: () -> Unit,
+) {
+    try {
+        removedTargets.forEach { removeTarget(it) }
+        savedTargets.forEach { saveTarget(it) }
+        writePreferences()
+    } finally {
+        configurationChanged()
+    }
 }

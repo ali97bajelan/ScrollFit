@@ -6,6 +6,10 @@
     <string name="settings_section_data_privacy">Données et confidentialité</string>
     <string name="product_read_error">Impossible de lire les données enregistrées. Réessayez.</string>
     <string name="product_save_error">Impossible d’enregistrer cette action. Réessayez.</string>
+    <string name="settings_save_error_rewards">Les récompenses d’exercice n’ont pas été enregistrées. Vos modifications sont conservées. Réessayez.</string>
+    <string name="settings_save_error_preferences">Les préférences d’entraînement n’ont pas été enregistrées. Vos modifications sont conservées. Réessayez.</string>
+    <string name="settings_monitoring_action_failed">Le suivi n’a pas pu être modifié. Vos réglages sont conservés. Réessayez.</string>
+    <string name="settings_validation_focus">La première valeur de récompense invalide est sélectionnée. Corrigez-la, puis réessayez.</string>
     <string name="product_metric">%1$s : %2$s</string>
     <string name="product_duration">%1$s h %2$s min</string>
     <string name="product_combined_summary">Limite quotidienne partagée</string>

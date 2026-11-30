@@ -39,6 +39,9 @@
     <string name="monitor_enable">Enable monitoring</string>
     <string name="monitor_disable">Stop monitoring</string>
     <string name="monitor_action_failed">Could not complete the action. Check the values and permissions; previous usage has not been reset.</string>
+    <string name="monitor_setup_save_failed">Some monitoring settings were not saved. Your edits are kept. Retry to apply the same values.</string>
+    <string name="monitor_retry_setup_save">Retry setup save</string>
+    <string name="monitor_setup_validation_focus">The first invalid value is focused. Correct it, then save again.</string>
     <string name="monitor_blocked">Usage time is up</string>
     <string name="monitor_app_exhausted">This app’s free time and earned time are used up for today. You can earn more through exercise while the daily reward cap has room.</string>
     <string name="monitor_combined_exhausted">The shared daily limit for app use is reached. Exercise rewards add earned time but do not raise this limit; earned time remains until midnight.</string>

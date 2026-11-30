@@ -39,6 +39,9 @@
     <string name="monitor_enable">فعال کردن پایش</string>
     <string name="monitor_disable">متوقف کردن پایش</string>
     <string name="monitor_action_failed">عملیات کامل نشد. مقادیر معتبر و دسترسی‌ها را بررسی کنید؛ مصرف قبلی صفر نشده است.</string>
+    <string name="monitor_setup_save_failed">بخشی از تنظیمات پایش ذخیره نشد؛ ویرایش‌ها حفظ شده‌اند. برای اعمال همان مقادیر دوباره تلاش کنید.</string>
+    <string name="monitor_retry_setup_save">تلاش دوباره برای ذخیرهٔ تنظیمات</string>
+    <string name="monitor_setup_validation_focus">اولین مقدار نامعتبر انتخاب شد. آن را اصلاح کنید و دوباره ذخیره کنید.</string>
     <string name="monitor_blocked">زمان استفاده تمام شد</string>
     <string name="monitor_app_exhausted">زمان رایگان و زمان کسب‌شدهٔ این برنامه برای امروز تمام شده است. اگر در سقف پاداش روزانه ظرفیت باقی باشد، می‌توانید با ورزش زمان بیشتری کسب کنید.</string>
     <string name="monitor_combined_exhausted">سقف مشترک روزانهٔ مصرف برنامه‌ها تمام شده است. پاداش ورزشی زمان کسب‌شده را افزایش می‌دهد، اما این سقف را بالا نمی‌برد؛ زمان کسب‌شده تا نیمه‌شب باقی می‌ماند.</string>

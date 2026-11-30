@@ -6,6 +6,10 @@
     <string name="settings_section_data_privacy">داده‌ها و حریم خصوصی</string>
     <string name="product_read_error">خواندن اطلاعات ذخیره‌شده ممکن نشد. دوباره تلاش کنید.</string>
     <string name="product_save_error">ذخیره‌سازی انجام نشد. دوباره تلاش کنید.</string>
+    <string name="settings_save_error_rewards">پاداش‌های ورزش ذخیره نشدند؛ ویرایش‌ها حفظ شده‌اند. دوباره ذخیره کنید.</string>
+    <string name="settings_save_error_preferences">ترجیحات تمرین ذخیره نشدند؛ ویرایش‌ها حفظ شده‌اند. دوباره ذخیره کنید.</string>
+    <string name="settings_monitoring_action_failed">تغییر پایش انجام نشد؛ تنظیمات حفظ شده‌اند. همان عملیات را دوباره انجام دهید.</string>
+    <string name="settings_validation_focus">اولین مقدار نامعتبر پاداش ورزش انتخاب شد. آن را اصلاح کنید و دوباره ذخیره کنید.</string>
     <string name="product_metric">%1$s: ⁨%2$s⁩</string>
     <string name="product_duration">%1$s ساعت، %2$s دقیقه</string>
     <string name="product_combined_summary">سقف مشترک روزانه</string>

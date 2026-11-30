@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -38,6 +39,26 @@ private enum class SettingsSubmenu(@StringRes val title: Int) {
     REWARDS(R.string.settings_section_rewards),
     PREFERENCES(R.string.settings_section_preferences),
     DATA_PRIVACY(R.string.settings_section_data_privacy),
+}
+
+internal enum class RewardDraftInput { REPETITIONS, DURATION }
+internal data class InvalidRewardDraft(val exercise: Exercise, val input: RewardDraftInput)
+
+internal fun firstInvalidRewardDraft(
+    rules: Map<Exercise, Pair<String, String>>,
+    rewardUnits: Map<Exercise, String>,
+    preservedMilliseconds: Map<String, Long>,
+): InvalidRewardDraft? {
+    for (exercise in Exercise.entries) {
+        val rule = rules.getValue(exercise)
+        if (SettingNumbers.positiveInt(rule.first) == null) {
+            return InvalidRewardDraft(exercise, RewardDraftInput.REPETITIONS)
+        }
+        val durationValid = preservedMilliseconds[exercise.name]?.let { it > 0L }
+            ?: (DurationInput.parse(rule.second, DurationUnit.valueOf(rewardUnits.getValue(exercise)), true) != null)
+        if (!durationValid) return InvalidRewardDraft(exercise, RewardDraftInput.DURATION)
+    }
+    return null
 }
 
 @Composable
@@ -104,12 +125,36 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
             var speechDirty by rememberSaveable { mutableStateOf(false) }
             var cameraDirty by rememberSaveable { mutableStateOf(false) }
             var exerciseDirty by rememberSaveable { mutableStateOf(false) }
-            val valid = rules.all { (exercise, value) ->
-                SettingNumbers.positiveInt(value.first) != null &&
-                    (rewardPreserved[exercise.name]?.let { it > 0L } ?:
-                        (DurationInput.parse(value.second, DurationUnit.valueOf(rewardUnits.getValue(exercise)), true) != null))
+            val invalidReward = firstInvalidRewardDraft(rules, rewardUnits, rewardPreserved)
+            val valid = invalidReward == null
+            val repetitionFocusers = remember { Exercise.entries.associateWith { FocusRequester() } }
+            val durationFocusers = remember { Exercise.entries.associateWith { FocusRequester() } }
+            var pendingInvalidReward by remember { mutableStateOf<InvalidRewardDraft?>(null) }
+
+            fun focusFirstInvalidReward() {
+                val invalid = invalidReward ?: return
+                saveFailed = false
+                saveMessage = R.string.settings_validation_focus
+                pendingInvalidReward = invalid
+                if (submenu != SettingsSubmenu.REWARDS) submenu = SettingsSubmenu.REWARDS
             }
+
+            LaunchedEffect(submenu, pendingInvalidReward) {
+                val invalid = pendingInvalidReward ?: return@LaunchedEffect
+                if (submenu != SettingsSubmenu.REWARDS) return@LaunchedEffect
+                withFrameNanos { }
+                when (invalid.input) {
+                    RewardDraftInput.REPETITIONS -> repetitionFocusers.getValue(invalid.exercise).requestFocus()
+                    RewardDraftInput.DURATION -> durationFocusers.getValue(invalid.exercise).requestFocus()
+                }
+                pendingInvalidReward = null
+            }
+
             fun saveSettings() {
+                if (!valid) {
+                    focusFirstInvalidReward()
+                    return
+                }
                 val savedRules = rules.mapValues { (item, value) -> RewardRule(
                     requireNotNull(SettingNumbers.positiveInt(value.first)),
                     (rewardPreserved[item.name] ?: requireNotNull(DurationInput.parse(value.second,
@@ -128,14 +173,14 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
             }
             when (submenu) {
                 null -> SettingsContentCard {
-                    MonitoringHealthInfo(initial.monitoringEnabled)
+                    MonitoringHealthInfo(initial.monitoringEnabled, refreshKey = data.revision, onSetup = onSetup)
                     SettingsMenuButton(SettingsSubmenu.MONITORING.title) { submenu = SettingsSubmenu.MONITORING }
                     SettingsMenuButton(SettingsSubmenu.REWARDS.title) { submenu = SettingsSubmenu.REWARDS }
                     SettingsMenuButton(SettingsSubmenu.PREFERENCES.title) { submenu = SettingsSubmenu.PREFERENCES }
                     SettingsMenuButton(SettingsSubmenu.DATA_PRIVACY.title) { submenu = SettingsSubmenu.DATA_PRIVACY }
                 }
                 SettingsSubmenu.MONITORING -> SettingsContentCard {
-                    MonitoringHealthInfo(initial.monitoringEnabled)
+                    MonitoringHealthInfo(initial.monitoringEnabled, refreshKey = data.revision, onSetup = onSetup)
                     Button(onClick = { submenu = null; onSetup() }, enabled = !busy) {
                         Text(stringResource(R.string.monitor_title))
                     }
@@ -147,7 +192,8 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
                         } }) { Text(stringResource(R.string.monitor_disable)) }
                     }
                     if (activeAction == SettingsAction.MONITORING) CircularProgressIndicator(Modifier.size(24.dp))
-                    if (monitoringFailed) Text(stringResource(R.string.product_save_error), color = MaterialTheme.colorScheme.error)
+                    if (monitoringFailed) Text(stringResource(R.string.settings_monitoring_action_failed),
+                        color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
                 SettingsSubmenu.REWARDS -> SettingsContentCard {
                     Text(stringResource(R.string.product_defaults_notice))
@@ -158,7 +204,8 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
                             val rule = rules.getValue(item)
                             val rewardUnit = DurationUnit.valueOf(rewardUnits.getValue(item))
                             NumberSetting(rule.first, { rules = rules + (item to (it to rule.second)); saveMessage = null },
-                                R.string.product_repetitions, SettingNumbers.positiveInt(rule.first) != null, !busy)
+                                R.string.product_repetitions, SettingNumbers.positiveInt(rule.first) != null, !busy,
+                                focusRequester = repetitionFocusers.getValue(item))
                             DurationSetting(
                                 value = rule.second,
                                 unit = rewardUnit,
@@ -182,6 +229,7 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
                                 positive = true,
                                 enabled = !busy,
                                 preservedMilliseconds = rewardPreserved[item.name],
+                                focusRequester = durationFocusers.getValue(item),
                             )
                         }
                     }
@@ -190,7 +238,9 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
                         busy = busy,
                         saving = activeAction == SettingsAction.SAVE,
                         failed = saveFailed,
+                        failureMessage = R.string.settings_save_error_rewards,
                         message = saveMessage,
+                        onInvalidSave = ::focusFirstInvalidReward,
                         onSave = { saveSettings() },
                     )
                 }
@@ -220,9 +270,11 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
                         busy = busy,
                         saving = activeAction == SettingsAction.SAVE,
                         failed = saveFailed,
+                        failureMessage = R.string.settings_save_error_preferences,
                         message = saveMessage,
                         invalidSettingsLabel = R.string.settings_section_rewards,
-                        onFixInvalidSettings = { submenu = SettingsSubmenu.REWARDS },
+                        onFixInvalidSettings = ::focusFirstInvalidReward,
+                        onInvalidSave = ::focusFirstInvalidReward,
                         onSave = { saveSettings() },
                     )
                 }
@@ -272,7 +324,7 @@ private fun SettingsMenuButton(@StringRes title: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SettingsSaveAction(
+internal fun SettingsSaveAction(
     valid: Boolean,
     busy: Boolean,
     saving: Boolean,
@@ -280,17 +332,22 @@ private fun SettingsSaveAction(
     message: Int?,
     @StringRes invalidSettingsLabel: Int? = null,
     onFixInvalidSettings: (() -> Unit)? = null,
+    @StringRes failureMessage: Int = R.string.product_save_error,
+    onInvalidSave: () -> Unit = {},
     onSave: () -> Unit,
 ) {
     if (!valid) {
-        Text(stringResource(R.string.product_correct_fields), color = MaterialTheme.colorScheme.error)
+        Text(stringResource(R.string.product_correct_fields), color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         if (invalidSettingsLabel != null && onFixInvalidSettings != null) {
             TextButton(onClick = onFixInvalidSettings) { Text(stringResource(invalidSettingsLabel)) }
         }
     }
-    Button(enabled = !busy && valid, onClick = onSave) { Text(stringResource(R.string.monitor_save)) }
+    Button(enabled = !busy, onClick = { if (valid) onSave() else onInvalidSave() }) {
+        Text(stringResource(R.string.monitor_save))
+    }
     if (saving) CircularProgressIndicator(Modifier.size(24.dp))
-    if (failed) Text(stringResource(R.string.product_save_error), color = MaterialTheme.colorScheme.error,
+    if (failed) Text(stringResource(failureMessage), color = MaterialTheme.colorScheme.error,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     message?.let { Text(stringResource(it), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
 }
