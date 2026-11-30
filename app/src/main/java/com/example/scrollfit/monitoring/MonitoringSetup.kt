@@ -5,6 +5,9 @@ import android.provider.Settings
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.example.scrollfit.ui.DurationDraft
 import com.example.scrollfit.ui.DurationSetting
 import com.example.scrollfit.ui.durationDraftMapSaver
@@ -161,7 +164,7 @@ fun MonitoringSetup() {
             for (config in edits.saved) repository.saveTarget(config)
             persistence.preferences.update { it.copy(combinedCeilingMs = ceilingMs, zeroBaseEnabled = zeroBase,
                 sessionBoundaryMs = sessionBoundaryMs) }
-            configs = repository.targets(); refreshBudgets(); saved = true
+            configs = repository.targets(); refreshBudgets()
         } finally {
             // Room and DataStore are separate stores: reconcile even after a partially saved edit.
             MonitorRuntime.configurationChanged()
@@ -292,6 +295,7 @@ fun MonitoringSetup() {
                             selected = selected + target
                             save()
                             persistence.preferences.update { it.copy(monitoringEnabled = true) }
+                            saved = true
                         } },
                     ) { Text(stringResource(R.string.monitor_enable)) }
                 }
@@ -307,7 +311,8 @@ fun MonitoringSetup() {
                         } },
                     ) { Text(stringResource(R.string.monitor_disable)) }
                 }
-                error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+                error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                 if (saved) Text(stringResource(R.string.monitor_saved))
                 Text(stringResource(R.string.monitor_reboot_notice), style = MaterialTheme.typography.bodySmall)
             }
@@ -423,7 +428,7 @@ fun MonitoringSetup() {
             if (selected.none { name -> apps.any { it.packageName == name } }) Text(stringResource(R.string.no_targets))
             if (saved) Text(stringResource(R.string.monitor_saved))
             Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = editable && fieldsValid,
-                onClick = { perform { save() } }) { Text(stringResource(R.string.monitor_save)) }
+                onClick = { perform { save(); saved = true } }) { Text(stringResource(R.string.monitor_save)) }
         }
       }
     }

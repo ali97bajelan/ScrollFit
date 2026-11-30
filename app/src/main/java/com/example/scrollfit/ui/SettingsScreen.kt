@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -288,8 +290,9 @@ private fun SettingsSaveAction(
     }
     Button(enabled = !busy && valid, onClick = onSave) { Text(stringResource(R.string.monitor_save)) }
     if (saving) CircularProgressIndicator(Modifier.size(24.dp))
-    if (failed) Text(stringResource(R.string.product_save_error), color = MaterialTheme.colorScheme.error)
-    message?.let { Text(stringResource(it)) }
+    if (failed) Text(stringResource(R.string.product_save_error), color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    message?.let { Text(stringResource(it), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
 }
 
 @Composable

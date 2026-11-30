@@ -29,7 +29,7 @@ Track implementation and final acceptance for the [ranked proposal](scrollfit-im
 | ID | Task | Effort | Status | Deliverable |
 | --- | --- | --- | --- | --- |
 | 2 | [Camera recovery and exercise-only copy](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-2-camera-recovery-and-exercise-only-copy) | M | In progress | Implementation and fixtures added; build verification is blocked by unavailable Android Gradle Plugin artifacts. |
-| 6 | [Settings drafts and save recovery](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-6-settings-drafts-and-save-recovery) | M | In progress | Error states are separated; draft recovery, validation focus and fixtures remain. |
+| 6 | [Settings drafts and save recovery](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-6-settings-drafts-and-save-recovery) | M | In progress | Error states are separated, save status is announced, and enable reports success only after its write; validation focus and failure/retry fixtures remain. |
 
 ## Complete
 
