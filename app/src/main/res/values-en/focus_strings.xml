@@ -1,0 +1,14 @@
+<resources>
+    <string name="focus_title">Focus schedule</string>
+    <string name="focus_target">Target</string>
+    <string name="focus_start">Start (HH:mm)</string>
+    <string name="focus_end">End (HH:mm)</string>
+    <string name="focus_save">Save focus schedule</string>
+    <string name="focus_disable">Disable focus schedule</string>
+    <string name="focus_invalid">Choose at least one day and two different valid times.</string>
+    <string name="focus_error">Could not load or save focus schedules. Retry.</string>
+    <string name="focus_saved">Focus schedule saved.</string>
+    <string name="focus_retry">Retry</string>
+    <string name="focus_until">Focus continues until %1$s.</string>
+    <string name="focus_home">Go Home</string>
+</resources>

@@ -19,6 +19,8 @@ import com.example.scrollfit.monitoring.TargetApps
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import java.util.UUID
+import java.time.Instant
+import java.time.ZoneId
 
 internal sealed interface ChallengeResultProjection {
     val award: Award
@@ -302,11 +304,14 @@ internal class ChallengeFlow(private val app: ScrollFitApplication, val mode: Ch
             val freshBudget = persistence.budgetEngine("challenge-result-${award.challengeId}")
                 .budget(award.packageName)
             val sessionPromptPending = persistence.repository().session(award.packageName, award.day).promptPending
+        val monitoringEnabled = persistence.preferences.values.first().monitoringEnabled
+        val focusActive = monitoringEnabled && persistence.focusWindows.values.first()[award.packageName]
+            ?.isActive(Instant.now(), ZoneId.systemDefault()) == true
             if ((result as? CompletionResult.Awarded)?.award?.challengeId == award.challengeId) {
                 resultProjection = projectChallengeResult(
                     award = award,
                     budget = freshBudget,
-                    accessEligibleNow = freshBudget.blockedBy != BudgetBlock.TARGET_UNAVAILABLE,
+                    accessEligibleNow = freshBudget.blockedBy != BudgetBlock.TARGET_UNAVAILABLE && !focusActive,
                     sessionPromptPending = sessionPromptPending,
                 )
             }

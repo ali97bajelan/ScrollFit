@@ -36,4 +36,5 @@
     <string name="default_award_cap">سقف پاداش روزانه برای هر برنامه: %1$d دقیقه</string>
     <string name="default_session">مدت هر نوبت استفاده: %1$d دقیقه</string>
     <string name="other_defaults">حالت بدون سهمیهٔ رایگان: خاموش\nشمارش صوتی: روشن\nدوربین پیشنهادی: پشت</string>
+    <string name="focus_active">زمان تمرکز برای این برنامه فعال است.</string>
 </resources>

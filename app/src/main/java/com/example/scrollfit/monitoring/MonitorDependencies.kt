@@ -12,13 +12,16 @@ import com.example.scrollfit.core.data.AppPreferences
 import com.example.scrollfit.core.exercise.Exercise
 import com.example.scrollfit.core.usage.CoverageRecorder
 import com.example.scrollfit.core.usage.BlockReason
+import com.example.scrollfit.core.usage.FocusWindow
 import com.example.scrollfit.platform.data.ExerciseGatePersistence
 import com.example.scrollfit.platform.data.LocalInstallIdentity
 import com.example.scrollfit.platform.data.RestoreStateCleaner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
+import java.time.Instant
 
 internal data class MonitorOverlayCallbacks(
     val home: () -> Unit,
@@ -33,12 +36,14 @@ interface MonitorOverlay {
     val visible: Boolean
     fun isCurrent(access: SessionAccess): Boolean
     fun show(packageName: String, reason: BlockReason, access: SessionAccess?): Boolean
+    fun showFocus(packageName: String, end: Instant): Boolean = show(packageName, BlockReason.SCHEDULED_FOCUS, null)
     fun dismiss(): Boolean
 }
 
 /** Android and persistence boundary owned by the monitoring service. */
 internal interface MonitorDependencies {
     val preferences: Flow<AppPreferences>
+    val focusWindows: Flow<Map<String, FocusWindow>> get() = flowOf(emptyMap())
     fun elapsedRealtimeMs(): Long
     fun wallTimeMs(): Long
     fun zoneId(): String
@@ -67,6 +72,7 @@ internal class AndroidMonitorDependencies(
         get() = app.persistence
 
     override val preferences: Flow<AppPreferences> get() = persistence.preferences.values
+    override val focusWindows: Flow<Map<String, FocusWindow>> get() = persistence.focusWindows.values
     override fun elapsedRealtimeMs() = SystemClock.elapsedRealtime()
     override fun wallTimeMs() = System.currentTimeMillis()
     override fun zoneId() = ZoneId.systemDefault().id

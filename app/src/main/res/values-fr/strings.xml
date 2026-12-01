@@ -36,4 +36,5 @@
     <string name="default_award_cap">Plafond quotidien de récompense par application : %1$d minutes</string>
     <string name="default_session">Durée de chaque session d’utilisation : %1$d minutes</string>
     <string name="other_defaults">Utilisation sans quota gratuit : désactivée\nComptage vocal : activé\nCaméra suggérée : arrière</string>
+    <string name="focus_active">Une période de concentration est active pour cette application.</string>
 </resources>

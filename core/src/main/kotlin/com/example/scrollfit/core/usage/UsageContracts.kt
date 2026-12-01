@@ -11,7 +11,7 @@ interface ForegroundMonitor {
     fun health(): MonitoringHealth
 }
 
-enum class BlockReason { APP_BUDGET, COMBINED_CEILING, SESSION_BOUNDARY }
+enum class BlockReason { APP_BUDGET, COMBINED_CEILING, SESSION_BOUNDARY, SCHEDULED_FOCUS }
 
 /** Android-supported surface adapter is evaluated on the intended device in T02. */
 interface BlockingSurface {

@@ -93,8 +93,6 @@ class StartingPresetsTest {
             dailyAwardCapMs = 900_000,
         )
         repository.saveTarget(target)
-        repository.recordUsage(target.packageName, day.toString(), 60_000, 45_000)
-        repository.saveSession(repository.session(target.packageName).copy(promptPending = true))
         val challenge = Challenge(
             id = "preset-challenge",
             packageName = target.packageName,
@@ -107,6 +105,8 @@ class StartingPresetsTest {
         )
         repository.startChallenge(challenge)
         val award = requireNotNull(repository.awardCompletedChallenge(challenge.id, 10))
+        repository.recordUsage(target.packageName, day.toString(), 60_000, 45_000)
+        repository.saveSession(repository.session(target.packageName).copy(promptPending = true))
         val usageBefore = repository.dailyUsage(target.packageName)
         val combinedBefore = repository.combinedUsage()
         val sessionBefore = repository.session(target.packageName)

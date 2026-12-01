@@ -28,6 +28,8 @@ import com.example.scrollfit.ui.ProductTokens
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.util.Date
 
 /** Touch-blocking app-area overlay with system navigation left accessible. */
 class BudgetOverlay(
@@ -41,6 +43,7 @@ class BudgetOverlay(
 ) : MonitorOverlay {
     private val manager = requireNotNull(service.getSystemService(WindowManager::class.java))
     private var showing: Triple<String, BlockReason, SessionAccess?>? = null
+    private var focusEnd: Instant? = null
     private val windows = OverlayState<View>({ view ->
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -59,6 +62,12 @@ class BudgetOverlay(
 
     override fun isCurrent(access: SessionAccess) = visible &&
         showing?.second == BlockReason.SESSION_BOUNDARY && showing?.third == access
+
+    override fun showFocus(packageName: String, end: Instant): Boolean {
+        if (focusEnd != end && visible) dismiss()
+        focusEnd = end
+        return show(packageName, BlockReason.SCHEDULED_FOCUS, null)
+    }
 
     override fun show(packageName: String, reason: BlockReason, access: SessionAccess?): Boolean {
         if (reason == BlockReason.SESSION_BOUNDARY) require(access != null)
@@ -95,12 +104,13 @@ class BudgetOverlay(
             offerError = false,
             style = style,
             actions = actions,
+            focusEnd = focusEnd.takeIf { reason == BlockReason.SCHEDULED_FOCUS },
         )
         currentView = content
         val attached = windows.replace(content)
         if (!attached) return false
         showing = Triple(packageName, reason, access)
-        if (isSessionPrompt) return true
+        if (isSessionPrompt || reason == BlockReason.SCHEDULED_FOCUS) return true
 
         val app = service.application as ScrollFitApplication
         app.challengeScope.launch {
@@ -139,7 +149,8 @@ internal fun buildOverlayContent(
     offerError: Boolean,
     style: OverlayStyle,
     actions: OverlayActions,
-): View = OverlayContentView(context, label, reason, offers, offerError, style, actions)
+    focusEnd: Instant? = null,
+): View = OverlayContentView(context, label, reason, offers, offerError, style, actions, focusEnd)
 
 private fun updateOverlayContent(
     view: View,
@@ -157,6 +168,7 @@ private class OverlayContentView(
     offerError: Boolean,
     private val style: OverlayStyle,
     private val actions: OverlayActions,
+    focusEnd: Instant?,
 ) : ScrollView(context) {
     private val content = LinearLayout(context)
     private val offerSection = LinearLayout(context)
@@ -182,9 +194,16 @@ private class OverlayContentView(
             BlockReason.COMBINED_CEILING -> R.string.monitor_combined_exhausted
             BlockReason.APP_BUDGET -> R.string.product_app_exhausted
             BlockReason.SESSION_BOUNDARY -> R.string.session_explanation
+            BlockReason.SCHEDULED_FOCUS -> R.string.focus_active
         }), style.bodyTextSizeSp)
 
-        addButton(content, context.getString(R.string.ux_take_break), primary = true,
+        if (reason == BlockReason.SCHEDULED_FOCUS && focusEnd != null) {
+            val endText = android.text.format.DateFormat.getMediumDateFormat(context).format(Date.from(focusEnd)) +
+                " " + android.text.format.DateFormat.getTimeFormat(context).format(Date.from(focusEnd))
+            addText(content, context.getString(R.string.focus_until, endText), style.bodyTextSizeSp)
+        }
+        addButton(content, context.getString(if (reason == BlockReason.SCHEDULED_FOCUS)
+            R.string.focus_home else R.string.ux_take_break), primary = true,
             action = actions.onTakeBreak)
 
         offerSection.orientation = LinearLayout.VERTICAL
@@ -195,8 +214,10 @@ private class OverlayContentView(
         actions.onContinue?.let {
             addButton(content, context.getString(R.string.session_continue), primary = false, action = it)
         }
-        addButton(content, context.getString(R.string.ux_exercise_without_rewards),
-            primary = false) { actions.onEarn(null) }
+        if (reason != BlockReason.SCHEDULED_FOCUS) {
+            addButton(content, context.getString(R.string.ux_exercise_without_rewards),
+                primary = false) { actions.onEarn(null) }
+        }
 
         val divider = View(context).apply { setBackgroundColor(style.outline) }
         content.addView(divider, LinearLayout.LayoutParams(

@@ -36,4 +36,5 @@
     <string name="default_award_cap">Daily reward cap per app: %1$d minutes</string>
     <string name="default_session">Length of each usage session: %1$d minutes</string>
     <string name="other_defaults">Usage without a free allowance: off\nVoice counting: on\nSuggested camera: rear</string>
+    <string name="focus_active">Scheduled focus is active for this app.</string>
 </resources>

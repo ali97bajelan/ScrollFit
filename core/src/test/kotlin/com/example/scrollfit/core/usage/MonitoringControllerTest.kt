@@ -31,6 +31,38 @@ class MonitoringControllerTest {
         MonitorSignal(MonitorSample(elapsed, epoch, "UTC"), app, enabled, access, connected, interactive, own, known)
     private fun advance(ms: Long) { elapsed += ms; epoch += ms }
 
+    @Test fun focusStartSplitsObservedUsageAndPreservesRemainingAllowance() = run {
+        setup()
+        epoch = Instant.parse("2026-10-12T09:59:59Z").toEpochMilli()
+        controller.updateFocusWindows(mapOf("a" to FocusWindow(setOf(DayOfWeek.MONDAY), 600, 601)))
+        controller.observe(signal())
+        advance(2000)
+        val blocked = controller.observe(signal())
+        assertEquals(BlockReason.SCHEDULED_FOCUS, blocked.blockedBy)
+        assertEquals(Instant.parse("2026-10-12T10:01:00Z"), blocked.focusEnd)
+        assertEquals(1000L, repo.dailyUsage("a").baseConsumedMs)
+        advance(1000)
+        controller.observe(signal())
+        assertEquals(1000L, repo.dailyUsage("a").baseConsumedMs)
+    }
+
+    @Test fun focusEndsAndPreviouslyAvailableAllowanceReturns() = run {
+        setup()
+        epoch = Instant.parse("2026-10-12T10:00:59Z").toEpochMilli()
+        controller.updateFocusWindows(mapOf("a" to FocusWindow(setOf(DayOfWeek.MONDAY), 600, 601)))
+        assertEquals(BlockReason.SCHEDULED_FOCUS, controller.observe(signal()).blockedBy)
+        advance(2000)
+        assertNull(controller.observe(signal()).blockedBy)
+        assertEquals(1000L, repo.dailyUsage("a").baseConsumedMs)
+    }
+
+    @Test fun updatingFocusConfigurationDiscardsPreviousObservation() = run {
+        setup(); controller.observe(signal()); advance(500)
+        controller.updateFocusWindows(mapOf("a" to FocusWindow(setOf(DayOfWeek.MONDAY), 600, 601)))
+        assertEquals(BlockReason.SCHEDULED_FOCUS, controller.observe(signal()).blockedBy)
+        assertEquals(0L, repo.dailyUsage("a").baseConsumedMs)
+    }
+
     @Test fun transitionsCheckpointOneIntervalAcrossTwoAppsAndUnrestrictedTime() = run {
         setup(); controller.observe(signal()); advance(700); controller.observe(signal("b"))
         advance(800); controller.observe(signal("other")); advance(500); controller.observe(signal("a"))

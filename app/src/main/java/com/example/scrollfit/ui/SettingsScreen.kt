@@ -331,6 +331,7 @@ internal fun SettingsScreen(onSetup: () -> Unit, onWelcome: () -> Unit) {
                     SettingsMenuButton(SettingsSubmenu.DATA_PRIVACY.title) { submenu = SettingsSubmenu.DATA_PRIVACY }
                 }
                 SettingsSubmenu.MONITORING -> SettingsContentCard {
+                    FocusScheduleSettings(startingTargetOptions)
                     MonitoringHealthInfo(initial.monitoringEnabled, refreshKey = data.revision, onSetup = onSetup)
                     Button(onClick = { submenu = null; onSetup() }, enabled = !busy) {
                         Text(stringResource(R.string.monitor_title))

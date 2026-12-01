@@ -8,10 +8,7 @@ Track implementation and final acceptance for the [ranked proposal](scrollfit-im
 
 ## Ready
 
-| ID | Task | Effort | Status | Deliverable |
-| --- | --- | --- | --- | --- |
-| 9 | [Per-target scheduled focus](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-9-per-target-scheduled-focus) | L | Ready | Enforce local focus windows and preserve valid credit for use after the window ends. |
-| 10 | [History scaling and measurement](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-10-prepare-history-scaling-measurement-and-conditional-change) | M | Ready | Prepare the baseline harness and equivalence fixtures. Implement bounded loading if the final measurement triggers it. |
+No implementation items currently ready.
 
 ## Waiting on dependencies
 
@@ -23,7 +20,9 @@ Track implementation and final acceptance for the [ranked proposal](scrollfit-im
 
 | ID | Task | Effort | Status | Deliverable |
 | --- | --- | --- | --- | --- |
-| 7 | [Seven-completed-day recap](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-7-seven-completed-day-recap) | M | In progress | Recap and core fixture integrated; Android build verification blocked by dependency download, and the full core suite has a failing preset test. |
+| 9 | [Per-target scheduled focus](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-9-per-target-scheduled-focus) | L | In progress | Window rules, schedule store, monitoring, Settings, blocker and Home/result paths are integrated; core tests and debug build pass. Production race, failure, restart and credit/session fixtures and emulator verification remain. |
+| 7 | [Seven-completed-day recap](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-7-seven-completed-day-recap) | M | In progress | Recap and core fixture integrated; the full core suite passes after correcting the preset fixture. Android build verification remains outstanding. |
+| 10 | [History scaling and measurement](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-10-prepare-history-scaling-measurement-and-conditional-change) | M | In progress | UI harness now samples snapshot-to-content and queued-callback timing after warm-up; Room-to-content timing, clear/zone races and bounded-path equivalence remain. Instrumentation build is blocked by the Kotlin dependency download TLS failure. |
 
 
 ## Complete

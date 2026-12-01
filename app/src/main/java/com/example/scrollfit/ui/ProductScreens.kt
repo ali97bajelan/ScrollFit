@@ -20,6 +20,10 @@ import com.example.scrollfit.ScrollFitApplication
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 
 internal data class HomeTargetOption(
     val packageName: String,
@@ -112,16 +116,27 @@ internal fun DashboardScreen(onSetup: () -> Unit, onEarn: (String?) -> Unit, onO
     val data = rememberProductData()
     val context = LocalContext.current
     var launchError by remember { mutableStateOf(false) }
+    val persistence = (context.applicationContext as ScrollFitApplication).persistence
+    val schedules by produceState<Map<String, com.example.scrollfit.core.usage.FocusWindow>?>(null, persistence) {
+        try { persistence.focusWindows.values.collect { value = it } }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { value = null }
+    }
+    var now by remember { mutableStateOf(Instant.now()) }
+    LaunchedEffect(Unit) { while (true) { now = Instant.now(); delay(1000) } }
     ProductPage(R.string.dashboard) {
         ProductContent(data) { snapshot ->
             val readiness = rememberMonitorReadiness(snapshot.preferences.monitoringEnabled, data.revision)
             val targets = snapshot.configs.mapNotNull { config ->
                 val app = snapshot.apps.firstOrNull { it.packageName == config.packageName } ?: return@mapNotNull null
                 val budget = snapshot.budgets[config.packageName] ?: return@mapNotNull null
-                val paused = snapshot.sessions[config.packageName]?.promptPending == true
+                val focusActive = snapshot.preferences.monitoringEnabled &&
+                    schedules?.get(config.packageName)?.isActive(now, ZoneId.systemDefault()) == true
+                val paused = snapshot.sessions[config.packageName]?.promptPending == true || focusActive
                 val earnable = budget.blockedBy == BudgetBlock.APP_BUDGET &&
                     budget.awardCapacityMs > 0 && budget.combinedRemainingMs > 0
                 val blockedReason = when {
+                    focusActive -> R.string.focus_active
                     paused -> R.string.product_session_pending
                     budget.blockedBy == BudgetBlock.COMBINED_CEILING || budget.combinedRemainingMs <= 0 ->
                         R.string.challenge_ceiling
@@ -138,7 +153,9 @@ internal fun DashboardScreen(onSetup: () -> Unit, onEarn: (String?) -> Unit, onO
                     blockedReason = blockedReason,
                 )
             }
-            val primaryAction = chooseHomePrimaryAction(
+            val primaryAction = if (snapshot.preferences.monitoringEnabled && schedules == null) {
+                HomePrimaryAction.RecoverMonitoring
+            } else chooseHomePrimaryAction(
                 monitoringEnabled = snapshot.preferences.monitoringEnabled,
                 readiness = readiness.state,
                 targets = targets,
@@ -177,7 +194,10 @@ internal fun DashboardScreen(onSetup: () -> Unit, onEarn: (String?) -> Unit, onO
                         Text(app?.label ?: config.packageName, style = MaterialTheme.typography.titleLarge)
                         val usage = snapshot.usage.getValue(config.packageName)
                         Text(stringResource(R.string.product_usable), style = MaterialTheme.typography.titleMedium)
-                        Text(duration(budget.usableMs), style = MaterialTheme.typography.headlineMedium)
+                        val focusActive = snapshot.preferences.monitoringEnabled &&
+                            schedules?.get(config.packageName)?.isActive(now, ZoneId.systemDefault()) == true
+                        Text(duration(if (focusActive || schedules == null && snapshot.preferences.monitoringEnabled)
+                            0 else budget.usableMs), style = MaterialTheme.typography.headlineMedium)
                         DurationMetric(R.string.product_app_used, usage.baseConsumedMs + usage.earnedConsumedMs)
                         DurationMetric(R.string.product_base_left, budget.baseRemainingMs)
                         DurationMetric(R.string.product_earned_left, budget.earnedRemainingMs)

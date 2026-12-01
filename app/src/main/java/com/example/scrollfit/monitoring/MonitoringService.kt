@@ -18,7 +18,10 @@ import com.example.scrollfit.core.data.AppPreferences
 import com.example.scrollfit.core.usage.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import java.util.UUID
+import java.time.Instant
+import java.time.ZoneId
 
 /** Main-source package-only monitor. Activities launch only after a tap on the visible blocker. */
 class MonitoringService : AccessibilityService() {
@@ -53,6 +56,8 @@ class MonitoringService : AccessibilityService() {
     private var coverageCheckpoint: Job? = null
     private var reconciliation: Job? = null
     private var preferenceJob: Job? = null
+    private var focusJob: Job? = null
+    private var focusWindows: Map<String, FocusWindow> = emptyMap()
     private var commandConsumer: Job? = null
     private var leaseHeld = false
     private var lastFailure = MonitorFailure.NONE
@@ -123,7 +128,7 @@ class MonitoringService : AccessibilityService() {
             earn = ::openChallenge,
             sessionAction = ::resolveSession,
         ))
-        presentation = MonitorPresentation(overlay::show, overlay::dismiss)
+        presentation = MonitorPresentation(overlay::show, overlay::dismiss, overlay::showFocus)
         MonitorRuntime.connected(this)
         MonitorRuntime.publish(MonitorStatus(failure = MonitorFailure.STARTING))
         initialization = MonitorLifecycle(scope, ::initializationStateChanged,
@@ -215,7 +220,11 @@ class MonitoringService : AccessibilityService() {
         val newSafetySnapshot = monitorBoundary(MonitorFailure.METADATA, MonitorFailurePhase.METADATA,
             MonitorFailureCode.SAFE_PACKAGE_LOOKUP) { dependencies.safetySnapshot(safetyRevision) }
         ensureInitializationCurrent(attemptGeneration)
+        val schedules = monitorBoundary(MonitorFailure.STORAGE, MonitorFailurePhase.PREFERENCES,
+            MonitorFailureCode.PREFERENCE_STREAM) { dependencies.focusWindows.first() }
+        ensureInitializationCurrent(attemptGeneration)
         val newController = MonitoringController(engine, newSafetySnapshot.protectedPackages)
+        newController.updateFocusWindows(schedules)
 
         val recorder = monitorBoundary(MonitorFailure.STORAGE, MonitorFailurePhase.COVERAGE,
             MonitorFailureCode.COVERAGE_INITIALIZATION) {
@@ -228,6 +237,7 @@ class MonitoringService : AccessibilityService() {
                 check(safetySnapshotState.publish(newSafetySnapshot))
                 budgetEngine = engine
                 controller = newController
+                focusWindows = schedules
                 coverageRecorder = recorder
                 controllerSafetyRevision = newSafetySnapshot.revision
                 controllerSafetyReady = true
@@ -255,6 +265,7 @@ class MonitoringService : AccessibilityService() {
                 finishDiagnosticAttempt(succeeded = true)
                 if (connected) {
                     startPreferenceCollection()
+                    startFocusCollection()
                     requestReconciliation()
                 }
             }
@@ -401,6 +412,7 @@ class MonitoringService : AccessibilityService() {
         if (!connected) return
         try {
             if (!overlayVisible()) return
+            if (focusIsActive(target)) { enqueue(); return }
             val creator = ActivityOptions.makeBasic()
             if (Build.VERSION.SDK_INT >= 35) creator.setPendingIntentCreatorBackgroundActivityStartMode(
                 if (Build.VERSION.SDK_INT >= 36) ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
@@ -461,6 +473,9 @@ class MonitoringService : AccessibilityService() {
         }
     }
 
+    private fun focusIsActive(target: String): Boolean = focusWindows[target]?.isActive(
+        Instant.ofEpochMilli(dependencies.wallTimeMs()), ZoneId.of(dependencies.zoneId())) == true
+
     /** User taps and observations share one queue; no reset races a suspended checkpoint. */
     private fun resolveSession(access: SessionAccess, action: SessionAction) {
         if (!connected || sessionActionQueued) return
@@ -485,7 +500,7 @@ class MonitoringService : AccessibilityService() {
         val startedGeneration = generation
         fun eligible() = connected && readiness.monitoringEnabled && leaseHeld &&
             generation == startedGeneration && !overflow && dependencies.usageAccess() &&
-            !MonitorRuntime.ownUiVisible &&
+            !MonitorRuntime.ownUiVisible && !focusIsActive(displayed.session.packageName) &&
             dependencies.isInteractive() && !dependencies.isKeyguardLocked()
         if (!monitorBoundarySync(MonitorFailure.METADATA, MonitorFailurePhase.METADATA,
                 MonitorFailureCode.EVENT_PACKAGE_METADATA, ::eligible) ||
@@ -544,6 +559,31 @@ class MonitoringService : AccessibilityService() {
                     readiness.updated(prefs.monitoringEnabled)
                     if (resumedAfterGap) MonitorRuntime.publish(MonitorRuntime.status.value.copy(hasUnmonitoredGap = true))
                     enqueue()
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) {
+                readiness.failed()
+                fail(MonitorFailure.STORAGE,
+                    MonitorFailureDetail(MonitorFailurePhase.PREFERENCES, MonitorFailureCode.PREFERENCE_STREAM))
+            }
+        }
+    }
+
+    private fun startFocusCollection(restart: Boolean = false) {
+        if (!connected || !ready) return
+        if (restart) focusJob?.cancel() else if (focusJob?.isActive == true) return
+        focusJob = scope.launch {
+            try {
+                dependencies.focusWindows.collect { windows ->
+                    if (windows != focusWindows) {
+                        generation++
+                        coverageRecorder?.invalidate()
+                        pausePresentation()
+                        controller.updateFocusWindows(windows)
+                        focusWindows = windows
+                        foreground = null; foregroundKnown = false
+                        requestReconciliation()
+                    }
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) {
@@ -613,6 +653,7 @@ class MonitoringService : AccessibilityService() {
         controllerSafetyReady = false
         coverageCheckpoint?.cancel()
         startPreferenceCollection(restart = !readiness.available)
+        startFocusCollection(restart = true)
         refreshSafetySnapshot(reconcileAfter = true, retryAttempt = retryAttempt)
     }
 
@@ -857,7 +898,7 @@ class MonitoringService : AccessibilityService() {
         if (::initialization.isInitialized) initialization.stop()
         connected = false
         readiness.failed()
-        tick?.cancel(); coverageCheckpoint?.cancel(); reconciliation?.cancel(); preferenceJob?.cancel()
+        tick?.cancel(); coverageCheckpoint?.cancel(); reconciliation?.cancel(); preferenceJob?.cancel(); focusJob?.cancel()
         commandConsumer?.cancel(); commandConsumer = null
         coverageRecorder?.invalidate(); coverageRecorder = null
         if (::scope.isInitialized) scope.cancel()

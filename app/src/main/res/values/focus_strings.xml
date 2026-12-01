@@ -1,0 +1,14 @@
+<resources>
+    <string name="focus_title">برنامه تمرکز</string>
+    <string name="focus_target">برنامه</string>
+    <string name="focus_start">شروع (HH:mm)</string>
+    <string name="focus_end">پایان (HH:mm)</string>
+    <string name="focus_save">ذخیره برنامه تمرکز</string>
+    <string name="focus_disable">غیرفعال کردن برنامه تمرکز</string>
+    <string name="focus_invalid">حداقل یک روز و دو زمان معتبر و متفاوت انتخاب کنید.</string>
+    <string name="focus_error">خواندن یا ذخیره برنامه تمرکز ناموفق بود. دوباره تلاش کنید.</string>
+    <string name="focus_saved">برنامه تمرکز ذخیره شد.</string>
+    <string name="focus_retry">تلاش دوباره</string>
+    <string name="focus_until">دوره تمرکز تا %1$s ادامه دارد.</string>
+    <string name="focus_home">رفتن به خانه</string>
+</resources>

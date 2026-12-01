@@ -23,6 +23,7 @@ class ExerciseGatePersistence(
     private val store = RoomStore(database)
     private val durableRepository = DurableRepository(store, wallClock)
     val preferences = PreferencesRepository.open(context)
+    val focusWindows = FocusWindowRepository.open(context)
     private val initialization = Mutex()
     private var recovered = false
 

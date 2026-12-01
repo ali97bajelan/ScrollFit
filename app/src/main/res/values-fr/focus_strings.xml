@@ -1,0 +1,14 @@
+<resources>
+    <string name="focus_title">Planning de concentration</string>
+    <string name="focus_target">Application</string>
+    <string name="focus_start">Début (HH:mm)</string>
+    <string name="focus_end">Fin (HH:mm)</string>
+    <string name="focus_save">Enregistrer le planning</string>
+    <string name="focus_disable">Désactiver le planning</string>
+    <string name="focus_invalid">Choisissez au moins un jour et deux horaires valides différents.</string>
+    <string name="focus_error">Impossible de charger ou enregistrer le planning. Réessayez.</string>
+    <string name="focus_saved">Planning enregistré.</string>
+    <string name="focus_retry">Réessayer</string>
+    <string name="focus_until">La concentration se termine à %1$s.</string>
+    <string name="focus_home">Aller à l’accueil</string>
+</resources>

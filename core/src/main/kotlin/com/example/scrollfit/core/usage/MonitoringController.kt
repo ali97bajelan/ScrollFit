@@ -19,8 +19,9 @@ data class MonitorDecision(
     val issue: MonitorIssue = MonitorIssue.NONE, val unmonitoredMs: Long = 0,
     val shouldTick: Boolean = false, val tickDelayMs: Long = 1000,
     val sessionAccess: SessionAccess? = null,
+    val focusEnd: Instant? = null,
 ) {
-    val blockedBy get() = sessionAccess?.blockedBy ?: when (budget?.blockedBy) {
+    val blockedBy get() = if (focusEnd != null) BlockReason.SCHEDULED_FOCUS else sessionAccess?.blockedBy ?: when (budget?.blockedBy) {
         BudgetBlock.APP_BUDGET -> BlockReason.APP_BUDGET
         BudgetBlock.COMBINED_CEILING -> BlockReason.COMBINED_CEILING
         else -> null
@@ -30,6 +31,7 @@ data class MonitorDecision(
 /** One serialized caller owns observations. Unknown process downtime is never backfilled. */
 class MonitoringController(private val engine: BudgetEngine, protectedPackages: Set<String>) {
     private var protectedPackages = protectedPackages.toSet()
+    private var focusWindows: Map<String, FocusWindow> = emptyMap()
     private var previous: MonitorSample? = null
     private var chargeable: String? = null
     private var decision = MonitorDecision(MonitoringHealth.SERVICE_STOPPED)
@@ -67,19 +69,29 @@ class MonitoringController(private val engine: BudgetEngine, protectedPackages: 
         val access = candidate?.let { engine.sessionAccess(it) }
             ?.takeUnless { it.budget.blockedBy == BudgetBlock.TARGET_UNAVAILABLE }
         val budget = access?.budget
+        val now = Instant.ofEpochMilli(signal.sample.epochMs)
+        val zone = ZoneId.of(signal.sample.zoneId)
+        val window = candidate?.let { focusWindows[it] }
+        val focusEnd = window?.takeIf { budget != null && it.isActive(now, zone) }?.nextTransition(now, zone)
         // A blocked surface is never chargeable; re-read its budget on slow ticks for rollover/edits.
         chargeable = candidate?.takeIf { access != null && access.usableMs > 0 }
         previous = signal.sample
         decision = MonitorDecision(health, candidate?.takeIf { budget != null }, budget, issue, gap,
             shouldTick = budget != null,
             tickDelayMs = if (access != null && access.usableMs > 0) minOf(1000L, access.usableMs) else 1000,
-            sessionAccess = access)
+            sessionAccess = access, focusEnd = focusEnd)
         return decision
     }
 
     /** Service worker applies a newly qualified safety snapshot between observations. */
     fun updateProtectedPackages(packages: Set<String>) {
         protectedPackages = packages.toSet()
+    }
+
+    /** Apply only after invalidating any observations made with an older configuration. */
+    fun updateFocusWindows(windows: Map<String, FocusWindow>) {
+        abandon()
+        focusWindows = windows.mapValues { (_, value) -> value.copy(startDays = value.startDays.toSet()) }
     }
 
     /** Storage, queue or overlay failures discard the in-memory interval until fresh reconciliation. */
@@ -93,10 +105,16 @@ class MonitoringController(private val engine: BudgetEngine, protectedPackages: 
         while (cursor < endElapsedMs) {
             val day = Instant.ofEpochMilli(epoch).atZone(zone).toLocalDate()
             val midnight = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-            val length = minOf(endElapsedMs - cursor, midnight - epoch)
+            val window = focusWindows[app]
+            val instant = Instant.ofEpochMilli(epoch)
+            val transition = window?.nextTransition(instant, zone)?.toEpochMilli()
+            val length = minOf(endElapsedMs - cursor, midnight - epoch,
+                transition?.let { it - epoch } ?: Long.MAX_VALUE)
             check(length > 0)
-            val result = engine.spendObserved(UsageInterval(app, day.toString(), cursor, cursor + length))
-            if (result.disposition == SpendDisposition.WRONG_DAY) unmonitored += length
+            if (window?.isActive(instant, zone) != true) {
+                val result = engine.spendObserved(UsageInterval(app, day.toString(), cursor, cursor + length))
+                if (result.disposition == SpendDisposition.WRONG_DAY) unmonitored += length
+            }
             cursor += length
             epoch += length
         }

@@ -59,16 +59,39 @@ class HistoryPerformanceTest {
         val memorySampler = PeakPssSampler().also { it.start() }
         window.addOnFrameMetricsAvailableListener(listener, Handler(Looper.getMainLooper()))
         try {
+            // Warm-up runs are excluded from the projection samples.
+            repeat(2) { prepareHistory(snapshot) }
             val projectionSamples = List(10) {
                 val start = SystemClock.elapsedRealtimeNanos()
                 prepareHistory(snapshot)
                 elapsedMs(start)
             }
             val presentation = prepareHistory(snapshot)
-            val firstRenderStart = SystemClock.elapsedRealtimeNanos()
-            compose.setContent { ScrollFitTheme { HistoryContent(presentation, loading = false, onRefresh = {}) } }
-            compose.waitForIdle()
-            val firstRenderMs = elapsedMs(firstRenderStart)
+            val data = ProductData()
+            compose.setContent { ScrollFitTheme { HistoryHost(data, prepare = ::prepareHistory) } }
+            val initialContentSamples = mutableListOf<Double>()
+            val interactionSamples = mutableListOf<Double>()
+            repeat(12) { run ->
+                val delivered = CountDownLatch(1)
+                var start = 0L
+                compose.runOnUiThread {
+                    start = SystemClock.elapsedRealtimeNanos()
+                    data.loading = false
+                    data.snapshot = snapshot.copy()
+                    data.revision++
+                    Handler(Looper.getMainLooper()).post {
+                        if (run >= 2) interactionSamples.add(elapsedMs(start))
+                        delivered.countDown()
+                    }
+                }
+                assertTrue("queued interaction did not run", delivered.await(5, TimeUnit.SECONDS))
+                compose.waitUntil(30_000) {
+                    compose.onAllNodesWithTag("history_list").fetchSemanticsNodes().isNotEmpty()
+                }
+                compose.waitForIdle()
+                if (run >= 2) initialContentSamples += elapsedMs(start)
+            }
+            val firstRenderMs = p95(initialContentSamples)
             val initiallyComposed = compose.onAllNodesWithTag("history_day").fetchSemanticsNodes().size
             val oldestDay = (presentation.summary.olderDays.lastOrNull()
                 ?: presentation.summary.recentDays.last()).day.toString()
@@ -87,7 +110,8 @@ class HistoryPerformanceTest {
                 initiallyComposed < 30)
             val frames = frameDurationsNs.toList().filter { it > 0 }.map { it / 1_000_000.0 }
             Log.i("I12_HISTORY_UI", "days=$dayCount packages=20 repetitions=10 " +
-                "projectionP95Ms=${p95(projectionSamples)} firstRenderWaitMs=$firstRenderMs " +
+                "projectionP95Ms=${p95(projectionSamples)} snapshotToContentP95Ms=$firstRenderMs " +
+                "queuedCallbackP95Ms=${p95(interactionSamples)} " +
                 "oldestScrollMs=$oldestScrollMs initiallyComposedDayCards=$initiallyComposed " +
                 "frameCount=${frames.size} frameP95Ms=${frames.takeIf { it.isNotEmpty() }?.let(::p95)} " +
                 "frameMaxMs=${frames.maxOrNull()} droppedFrameReports=${droppedFrames.get()} " +
