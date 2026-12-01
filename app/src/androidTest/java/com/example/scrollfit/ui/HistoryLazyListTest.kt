@@ -3,6 +3,7 @@ package com.example.scrollfit.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.platform.testTag
@@ -60,11 +61,12 @@ class HistoryLazyListTest {
 
         var setupCalls = 0
         var exerciseCalls = 0
+        val displayed = mutableStateOf(presentation(VisibleHistory(emptyList(), emptyList(), emptyList()), false))
         compose.setContent {
             ScrollFitTheme {
                 Box(Modifier.fillMaxSize().requiredSize(360.dp, 640.dp)) {
-                    HistoryContent(presentation(VisibleHistory(emptyList(), emptyList(), emptyList()), false),
-                        loading = false, onRefresh = {}, onSetup = { setupCalls++ }, onExercise = { exerciseCalls++ })
+                    HistoryContent(displayed.value, loading = false, onRefresh = {},
+                        onSetup = { setupCalls++ }, onExercise = { exerciseCalls++ })
                 }
             }
         }
@@ -84,13 +86,8 @@ class HistoryLazyListTest {
         assertEquals(CoverageStatus.PARTIAL,
             partial.summary.recentDays.first { it.day == yesterday }.coverage.status)
         assertEquals(null, partial.summary.recentDays.first { it.day == yesterday }.combinedUsageMs)
-        compose.setContent {
-            ScrollFitTheme {
-                Box(Modifier.fillMaxSize().requiredSize(360.dp, 640.dp)) {
-                    HistoryContent(partial, loading = false, onRefresh = {})
-                }
-            }
-        }
+        compose.runOnIdle { displayed.value = partial }
+        compose.waitForIdle()
         assertTrue(compose.onAllNodesWithTag("history_empty_state").fetchSemanticsNodes().isEmpty())
         assertEquals(1, compose.onAllNodesWithTag("history_no_comparison").fetchSemanticsNodes().size)
         assertTrue(compose.onAllNodesWithTag("history_comparison_values").fetchSemanticsNodes().isEmpty())
@@ -102,14 +99,12 @@ class HistoryLazyListTest {
         assertEquals(CoverageStatus.COMPLETE, zeroDay.coverage.status)
         assertEquals(0L, zeroDay.combinedUsageMs)
         assertEquals(0L, completeZero.summary.recordedUsageMs)
-        compose.setContent {
-            ScrollFitTheme {
-                Box(Modifier.fillMaxSize().requiredSize(360.dp, 640.dp)) {
-                    HistoryContent(completeZero, loading = false, onRefresh = {})
-                }
-            }
-        }
+        compose.runOnIdle { displayed.value = completeZero }
+        compose.waitForIdle()
         assertTrue(compose.onAllNodesWithTag("history_empty_state").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithTag("history_list")
+            .performSemanticsAction(SemanticsActions.ScrollToIndex) { it(6) }
+        compose.waitForIdle()
         val expectedZero = context.getString(R.string.outcome_combined_usage,
             ProductFormatters.duration(context, 0L))
         val renderedZero = compose.onNodeWithTag("history_usage_${yesterday}")
@@ -134,18 +129,17 @@ class HistoryLazyListTest {
                 initiallyComposed.size < 30)
         }
         compose.onNodeWithTag("history_card_$oldest").assertDoesNotExist()
-        val oldestIndex = 8 + presentation.summary.recentDays.size + 1 + presentation.summary.olderDays.lastIndex
+        val oldestIndex = 6 + presentation.summary.recentDays.size + presentation.summary.olderDays.lastIndex
         compose.onNodeWithTag("history_list")
             .performSemanticsAction(SemanticsActions.ScrollToIndex) { it(oldestIndex) }
         compose.onNodeWithTag("history_card_$oldest").assertExists()
     }
 
-    @Test fun refreshedSnapshotCannotReceiveTheBlockedOldProjection() {
-        val oldDay = LocalDate.parse("2026-10-01")
-        val newDay = LocalDate.parse("2026-10-17")
+    @Test fun zoneChangedSnapshotCannotReceiveTheBlockedOldProjection() {
+        val day = LocalDate.parse("2026-10-17")
         val data = ProductData().apply {
             loading = false
-            snapshot = productSnapshot(oldDay)
+            snapshot = productSnapshot(day, "UTC")
         }
         val oldPrepareStarted = CountDownLatch(1)
         val releaseOldPrepare = CountDownLatch(1)
@@ -154,13 +148,13 @@ class HistoryLazyListTest {
             ScrollFitTheme {
                 Box(Modifier.fillMaxSize()) {
                     HistoryHost(data, prepare = { source ->
-                        if (source.day == oldDay.toString()) {
+                        if (source.zoneId == "UTC") {
                             oldPrepareStarted.countDown()
                             try { releaseOldPrepare.await(5, TimeUnit.SECONDS) }
                             finally { oldPrepareFinished.countDown() }
-                            presentation(listOf(oldDay))
+                            presentation(listOf(day))
                         } else {
-                            presentation(listOf(newDay, newDay.minusDays(1)))
+                            presentation(listOf(day, day.minusDays(1)))
                         }
                     })
                 }
@@ -173,22 +167,71 @@ class HistoryLazyListTest {
             data.revision++
         }
         compose.runOnIdle {
-            data.snapshot = productSnapshot(newDay)
+            data.snapshot = productSnapshot(day, "Asia/Tehran")
             data.loading = false
         }
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag("history_list").fetchSemanticsNodes().any { node ->
-                node.config[SemanticsProperties.CollectionInfo].rowCount == 11
+                node.config[SemanticsProperties.CollectionInfo].rowCount == 8
             }
         }
         releaseOldPrepare.countDown()
         assertTrue("canceled old projection did not return", oldPrepareFinished.await(5, TimeUnit.SECONDS))
         compose.waitForIdle()
+        assertEquals("Asia/Tehran", data.snapshot?.zoneId)
         val list = compose.onNodeWithTag("history_list").fetchSemanticsNode().config
-        assertEquals(11, list[SemanticsProperties.CollectionInfo].rowCount)
+        assertEquals(8, list[SemanticsProperties.CollectionInfo].rowCount)
+    }
+
+    @Test fun clearedHistoryCannotBeOverwrittenByBlockedOldProjection() {
+        val day = LocalDate.parse("2026-10-17")
+        val beforeClear = VisibleHistory(
+            usage = listOf(DailyUsage("app", day.toString(), baseConsumedMs = 1_000)),
+            combined = listOf(CombinedUsage(day.toString(), 1_000)),
+            activities = emptyList(),
+        )
+        val data = ProductData().apply {
+            loading = false
+            snapshot = productSnapshot(day, history = beforeClear)
+        }
+        val oldPrepareStarted = CountDownLatch(1)
+        val releaseOldPrepare = CountDownLatch(1)
+        val oldPrepareFinished = CountDownLatch(1)
+        compose.setContent {
+            ScrollFitTheme {
+                Box(Modifier.fillMaxSize()) {
+                    HistoryHost(data, prepare = { source ->
+                        if (source.history?.usage?.isNotEmpty() == true) {
+                            oldPrepareStarted.countDown()
+                            try { releaseOldPrepare.await(5, TimeUnit.SECONDS) }
+                            finally { oldPrepareFinished.countDown() }
+                        }
+                        prepareHistory(source)
+                    })
+                }
+            }
+        }
+
+        assertTrue("pre-clear projection did not start", oldPrepareStarted.await(5, TimeUnit.SECONDS))
+        compose.runOnIdle {
+            data.loading = true
+            data.revision++
+        }
+        compose.runOnIdle {
+            data.snapshot = productSnapshot(day)
+            data.loading = false
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("history_empty_state").fetchSemanticsNodes().isNotEmpty()
+        }
+        releaseOldPrepare.countDown()
+        assertTrue("canceled pre-clear projection did not return", oldPrepareFinished.await(5, TimeUnit.SECONDS))
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodesWithTag("history_empty_state").fetchSemanticsNodes().isNotEmpty())
     }
 
     private fun historyWithDays(dayCount: Int): HistoryPresentation {
+
         val today = LocalDate.parse("2026-10-17")
         fun day(offset: Long) = DayOutcome(today.minusDays(offset), null, emptyMap(), null,
             Exercise.entries.associateWith { ExerciseOutcome(0, 0, 0, 0) },
@@ -203,9 +246,12 @@ class HistoryLazyListTest {
         return HistoryPresentation(summary, emptySet(), emptyMap())
     }
 
-    private fun productSnapshot(day: LocalDate) = ProductSnapshot(day.toString(), "UTC", AppPreferences(),
-        emptyList(), emptyList(), emptyMap(), CombinedUsage(day.toString()), emptyMap(), emptyMap(),
-        VisibleHistory(emptyList(), emptyList(), emptyList()))
+    private fun productSnapshot(
+        day: LocalDate,
+        zoneId: String = "UTC",
+        history: VisibleHistory = VisibleHistory(emptyList(), emptyList(), emptyList()),
+    ) = ProductSnapshot(day.toString(), zoneId, AppPreferences(),
+        emptyList(), emptyList(), emptyMap(), CombinedUsage(day.toString()), emptyMap(), emptyMap(), history)
 
     private fun presentation(days: List<LocalDate>): HistoryPresentation {
         fun outcome(day: LocalDate) = DayOutcome(day, null, emptyMap(), null,

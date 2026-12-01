@@ -327,7 +327,7 @@ class MonitoringService : AccessibilityService() {
             return
         }
         val observation = command as Observation
-        if (observation.generation != generation) return
+        if (!isObservationGenerationCurrent(observation.generation, generation)) return
         val nowElapsedMs = monitorBoundarySync(MonitorFailure.QUEUE, MonitorFailurePhase.QUEUE,
             MonitorFailureCode.COMMAND_PROCESSING, dependencies::elapsedRealtimeMs)
         if (!hasTrustedObservationAge(nowElapsedMs, observation.signal.sample.elapsedMs)) {

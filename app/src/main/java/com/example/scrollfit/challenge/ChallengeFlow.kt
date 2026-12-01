@@ -304,9 +304,9 @@ internal class ChallengeFlow(private val app: ScrollFitApplication, val mode: Ch
             val freshBudget = persistence.budgetEngine("challenge-result-${award.challengeId}")
                 .budget(award.packageName)
             val sessionPromptPending = persistence.repository().session(award.packageName, award.day).promptPending
-        val monitoringEnabled = persistence.preferences.values.first().monitoringEnabled
-        val focusActive = monitoringEnabled && persistence.focusWindows.values.first()[award.packageName]
-            ?.isActive(Instant.now(), ZoneId.systemDefault()) == true
+            val monitoringEnabled = persistence.preferences.values.first().monitoringEnabled
+            val focusActive = monitoringEnabled && persistence.focusWindows.values.first()[award.packageName]
+                ?.isActive(Instant.now(), ZoneId.systemDefault()) == true
             if ((result as? CompletionResult.Awarded)?.award?.challengeId == award.challengeId) {
                 resultProjection = projectChallengeResult(
                     award = award,

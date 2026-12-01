@@ -3,6 +3,10 @@ package com.example.scrollfit.monitoring
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ChannelResult
 
+/** True only while an observation still belongs to the current service configuration revision. */
+internal fun isObservationGenerationCurrent(observationGeneration: Long, currentGeneration: Long): Boolean =
+    observationGeneration == currentGeneration
+
 /** Fixed-capacity service queue with an accurate pending count for bounded diagnostics. */
 internal class MonitorCommandQueue<T>(val capacity: Int = CAPACITY) {
     private val channel = Channel<T>(capacity)

@@ -63,6 +63,57 @@ class MonitoringControllerTest {
         assertEquals(0L, repo.dailyUsage("a").baseConsumedMs)
     }
 
+    @Test fun processRestartReappliesSavedFocusBeforeChargingNewObservations() = run {
+        setup()
+        val savedWindow = FocusWindow(setOf(DayOfWeek.MONDAY), 600, 601)
+        controller.updateFocusWindows(mapOf("a" to savedWindow))
+        controller.observe(signal())
+        advance(500)
+        controller = MonitoringController(engine(), emptySet())
+        controller.updateFocusWindows(mapOf("a" to savedWindow))
+        assertEquals(BlockReason.SCHEDULED_FOCUS, controller.observe(signal()).blockedBy)
+        advance(1000)
+        controller.observe(signal())
+        assertEquals(0L, repo.dailyUsage("a").baseConsumedMs)
+        assertEquals(0L, repo.combinedUsage().consumedMs)
+    }
+
+    @Test fun focusPrecedesPendingSessionAndLeavesAwardedCreditUnspent() = run {
+        setup()
+        prefs = prefs.copy(sessionBoundaryMs = 1_000)
+        store.transaction {
+            putUsage(DailyUsage("a", wall.localDate().toString(), baseConsumedMs = 1_000, awardedMs = 2_000))
+            putSession(SessionState("a", wall.localDate().toString(), consumedMs = 1_000, promptPending = true))
+        }
+        controller.updateFocusWindows(mapOf("a" to FocusWindow(setOf(DayOfWeek.MONDAY), 600, 601)))
+
+        val duringFocus = controller.observe(signal())
+        assertEquals(BlockReason.SCHEDULED_FOCUS, duringFocus.blockedBy)
+        assertEquals(Instant.parse("2026-10-12T10:01:00Z"), duringFocus.focusEnd)
+        advance(60_000)
+        val afterFocus = controller.observe(signal())
+        assertEquals(BlockReason.SESSION_BOUNDARY, afterFocus.blockedBy)
+        assertEquals(0L, repo.dailyUsage("a").earnedConsumedMs)
+        assertEquals(2_000L, repo.dailyUsage("a").awardedMs)
+    }
+
+    @Test fun awardedCreditReturnsToSpendingAfterFocusEnds() = run {
+        setup(base = 0)
+        epoch = Instant.parse("2026-10-12T10:00:59Z").toEpochMilli()
+        store.transaction {
+            putUsage(DailyUsage("a", wall.localDate().toString(), awardedMs = 2_000))
+        }
+        controller.updateFocusWindows(mapOf("a" to FocusWindow(setOf(DayOfWeek.MONDAY), 600, 601)))
+        assertEquals(BlockReason.SCHEDULED_FOCUS, controller.observe(signal()).blockedBy)
+
+        advance(1_000)
+        assertNull(controller.observe(signal()).blockedBy)
+        advance(1_000)
+        controller.observe(signal())
+        assertEquals(1_000L, repo.dailyUsage("a").earnedConsumedMs)
+        assertEquals(2_000L, repo.dailyUsage("a").awardedMs)
+    }
+
     @Test fun transitionsCheckpointOneIntervalAcrossTwoAppsAndUnrestrictedTime() = run {
         setup(); controller.observe(signal()); advance(700); controller.observe(signal("b"))
         advance(800); controller.observe(signal("other")); advance(500); controller.observe(signal("a"))

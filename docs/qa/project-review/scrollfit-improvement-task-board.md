@@ -2,28 +2,23 @@
 
 Track implementation and final acceptance for the [ranked proposal](scrollfit-improvement-proposal.md). The [specification](../../superpowers/specs/2026-11-30-scrollfit-improvements.md) defines expected behavior. The [implementation plan](../../superpowers/plans/2026-11-30-scrollfit-improvements.md) contains the steps and emulator scenarios.
 
-**Implementation** 7 of 10 complete
+**Implementation** 10 of 10 complete
 
-**Emulator QA** Waiting for all implementation items
+**Emulator QA** In progress — automated gates and the live scheduled-focus boundary pass; QA-02 and QA-A11Y are partial, while manual QA-03 and QA-06 remain open.
 
 ## Ready
 
-No implementation items currently ready.
+No tasks currently ready.
 
 ## Waiting on dependencies
 
-| ID | Task | Effort | Depends on | Deliverable |
-| --- | --- | --- | --- | --- |
-| 11 | [Final integrated emulator QA](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-11-final-integrated-emulator-qa) | | 1–10 integrated | Run the build, regression suites, emulator journeys, accessibility checks and history measurements. Record one consolidated result. |
+No tasks currently waiting on dependencies.
 
 ## In progress
 
-| ID | Task | Effort | Status | Deliverable |
-| --- | --- | --- | --- | --- |
-| 9 | [Per-target scheduled focus](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-9-per-target-scheduled-focus) | L | In progress | Window rules, schedule store, monitoring, Settings, blocker and Home/result paths are integrated; core tests and debug build pass. Production race, failure, restart and credit/session fixtures and emulator verification remain. |
-| 7 | [Seven-completed-day recap](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-7-seven-completed-day-recap) | M | In progress | Recap and core fixture integrated; the full core suite passes after correcting the preset fixture. Android build verification remains outstanding. |
-| 10 | [History scaling and measurement](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-10-prepare-history-scaling-measurement-and-conditional-change) | M | In progress | UI harness now samples snapshot-to-content and queued-callback timing after warm-up; Room-to-content timing, clear/zone races and bounded-path equivalence remain. Instrumentation build is blocked by the Kotlin dependency download TLS failure. |
-
+| ID | Task | Status | Deliverable |
+| --- | --- | --- | --- |
+| 11 | [Final integrated emulator QA](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-11-final-integrated-emulator-qa) | In progress | Core/app JVM suites, builds, lint, and connected suites pass (424 tests total); I12 is resolved. QA-01, QA-04, QA-05, QA-07, QA-08, QA-09 and QA-10 have passing fixture/live evidence. QA-02 is partial: camera denial/retry, rear preview, unavailable-lens messaging, Start gating, interruption recovery and 200% font were checked. Manual production blocker/award (QA-03) and settings write-failure/retry (QA-06) remain; TalkBack focus checks are partial and full speech, localization and theme checks remain. |
 
 ## Complete
 
@@ -35,7 +30,10 @@ No implementation items currently ready.
 | 4 | [One primary action on Home](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-4-one-primary-action-on-home) | S | Complete | A readiness-driven Home action prioritizes setup, enablement, recovery, spendable targets and eligible earning in that order, with stable displayed-order selection and an exercise-only reason when targets are capped or paused. |
 | 5 | [Empty and partial History](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-5-empty-and-partial-history) | S | Complete | History distinguishes empty, partial and fully monitored zero; it shows one unavailable-comparison explanation and setup/exercise actions when useful, while preserving coverage-qualified summaries and older dates. Empty/partial/zero fixtures are integrated. |
 | 6 | [Settings drafts and save recovery](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-6-settings-drafts-and-save-recovery) | M | Complete | Drafts survive failed writes, invalid saves focus the first invalid field, and section statuses are announced. Setup retries converge on the intended edits and enable only after writes; failure, retry and focus fixtures are integrated. |
+| 7 | [Seven-completed-day recap](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-7-seven-completed-day-recap) | M | Complete | History summarizes usage, awards and exercise reps across the seven completed local dates, with coverage and qualified weekly comparison context. Core fixtures cover hidden data, removed apps, mixed coverage and true zero; the app build completed successfully. |
 | 8 | [Preview editable starting presets](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-8-preview-editable-starting-presets) | S | Complete | Suggested and Short previews use the selected exercise defaults; the allowance and reward remain editable, cancel restores the prior draft, and explicit save changes only that target and exercise while preserving usage, credit and unrelated settings. |
+| 9 | [Per-target scheduled focus](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-9-per-target-scheduled-focus) | L | Complete | Atomic per-target windows, monitoring enforcement, recovery UI and typed schedule-read failure are integrated. Core tests cover DST boundaries, interval splitting, stale edits, restart reapplication, session priority and earned credit resuming after focus; emulator lifecycle fixtures cover read-failure retry and queued revision rejection. A live AVD walkthrough verified the foreground blocker, no use counted during the window, and release at the scheduled end. |
+| 10 | [History scaling and measurement](../../superpowers/plans/2026-11-30-scrollfit-improvements.md#task-10-prepare-history-scaling-measurement-and-conditional-change) | M | Complete | Emulator baselines (10 post-warm-up samples) show snapshot-to-content p95 of 149.8/149.9/133.6 ms and Room-to-projection p95 of 8.3/103.8/244.9 ms for 7/365/1,095 days; queued callback p95 stays below 6.8 ms. The 1 s trigger was not reached, so full-range reads remain. Zone-change, clear-history and oldest-date reachability instrumentation passes. |
 
 ## Updating the board
 

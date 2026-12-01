@@ -32,6 +32,40 @@ class MonitoringServiceLifecycleTest {
         assertFalse(published.toString().contains("private foreground payload"))
     }
 
+    @Test fun unreadableFocusConfigurationFailsInitializationAndRetryLoadsIt() = runBlocking {
+        var reads = 0
+        var published: MonitorFailureDetail? = null
+        val lifecycle = MonitorLifecycle(
+            CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            {},
+            {
+                monitorBoundary(MonitorFailure.STORAGE, MonitorFailurePhase.PREFERENCES,
+                    MonitorFailureCode.PREFERENCE_STREAM) {
+                    reads++
+                    if (reads == 1) error("injected focus schedule read failure")
+                    emptyMap<String, com.example.scrollfit.core.usage.FocusWindow>()
+                }
+            },
+            { _, failure -> published = (failure as MonitorBoundaryException).detail },
+        )
+
+        lifecycle.startOrRetry()!!.join()
+        assertEquals(MonitorInitState.FAILED, lifecycle.state)
+        assertEquals(MonitorFailureDetail(MonitorFailurePhase.PREFERENCES, MonitorFailureCode.PREFERENCE_STREAM), published)
+
+        lifecycle.startOrRetry()!!.join()
+        assertEquals(MonitorInitState.READY, lifecycle.state)
+        assertEquals(2, reads)
+    }
+
+    @Test fun staleQueuedObservationFromOldScheduleRevisionIsRejected() {
+        val queuedRevision = 8L
+        val currentRevisionAfterScheduleEdit = queuedRevision + 1
+
+        assertFalse(isObservationGenerationCurrent(queuedRevision, currentRevisionAfterScheduleEdit))
+        assertTrue(isObservationGenerationCurrent(currentRevisionAfterScheduleEdit, currentRevisionAfterScheduleEdit))
+    }
+
     @Test fun retriesBootFailureWithoutCreatingASecondConsumerOrLease() = runBlocking {
         var bootAttempts = 0
         var metadataAttempts = 0

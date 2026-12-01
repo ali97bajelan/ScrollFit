@@ -96,8 +96,8 @@ class HistoryPerformanceTest {
             val oldestDay = (presentation.summary.olderDays.lastOrNull()
                 ?: presentation.summary.recentDays.last()).day.toString()
             val oldestIndex = presentation.summary.olderDays.lastOrNull()?.let {
-                8 + presentation.summary.recentDays.size + 1 + presentation.summary.olderDays.lastIndex
-            } ?: (8 + presentation.summary.recentDays.indexOfLast { it.day.toString() == oldestDay })
+                6 + presentation.summary.recentDays.size + presentation.summary.olderDays.lastIndex
+            } ?: (5 + presentation.summary.recentDays.indexOfLast { it.day.toString() == oldestDay })
             val scrollStart = SystemClock.elapsedRealtimeNanos()
             compose.onNodeWithTag("history_list")
                 .performSemanticsAction(SemanticsActions.ScrollToIndex) { it(oldestIndex) }

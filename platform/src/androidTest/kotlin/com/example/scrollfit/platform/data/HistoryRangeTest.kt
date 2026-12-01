@@ -58,6 +58,7 @@ class HistoryRangeTest {
 
             val loadSamplesMs = mutableListOf<Double>()
             val aggregationSamplesMs = mutableListOf<Double>()
+            val roomToProjectionSamplesMs = mutableListOf<Double>()
             val querySamples = mutableListOf<Int>()
             val targetQuerySamples = mutableListOf<Int>()
             val memorySampler = PeakPssSampler().also { it.start() }
@@ -65,6 +66,7 @@ class HistoryRangeTest {
                 repeat(10) {
                     totalSelects.set(0)
                     targetSetSelects.set(0)
+                    val pipelineStart = SystemClock.elapsedRealtimeNanos()
                     val loadStart = SystemClock.elapsedRealtimeNanos()
                     val actual = repo.visibleHistory()
                     loadSamplesMs += elapsedMs(loadStart)
@@ -74,6 +76,7 @@ class HistoryRangeTest {
                     val aggregationStart = SystemClock.elapsedRealtimeNanos()
                     val summary = OutcomeAggregator.summarize(actual, clock.localDate(), ZoneId.of("UTC"))
                     aggregationSamplesMs += elapsedMs(aggregationStart)
+                    roomToProjectionSamplesMs += elapsedMs(pipelineStart)
                     assertEquals(maxOf(7, dayCount - 1), summary.recentDays.size + summary.olderDays.size)
                 }
             } finally {
@@ -85,6 +88,7 @@ class HistoryRangeTest {
             assertTrue("query callback should observe repository reads", queryAverage > 0)
             Log.i("I12_HISTORY", "days=$dayCount packages=20 repetitions=10 " +
                 "loadP95Ms=${p95(loadSamplesMs)} aggregateP95Ms=${p95(aggregationSamplesMs)} " +
+                "roomToProjectionP95Ms=${p95(roomToProjectionSamplesMs)} " +
                 "selectsPerLoadAvg=$queryAverage coverageTargetSelectsPerLoadAvg=$targetQueryAverage " +
                 "peakProcessPssKb=${memorySampler.peakPssKb.get()} " +
                 "visibleCoverageRows=${expected.coverage.size} visibleUsageRows=${expected.usage.size}")
